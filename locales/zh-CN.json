@@ -40,7 +40,6 @@
     "categories": "分类",
     "addCategory": "新增分类",
     "presets": "预设值",
-    "tags": "标签",
     "settings": "设置",
     "back": "返回",
     "categoryManage": "分类管理",
@@ -102,15 +101,6 @@
     "notesEdit": "编辑",
     "notesPreview": "预览",
     "notesPlaceholder": "支持 Markdown：标题、列表、加粗、代码、链接…",
-    "tags": "标签",
-    "tagsSelectHint": "输入可搜索、点选可多选；标签名称和颜色在右上角「标签」里维护",
-    "chooseTags": "选择标签",
-    "noTagsSelected": "未选择标签",
-    "noTagMatches": "没有匹配的标签",
-    "clearTags": "清空已选标签",
-    "tagFilterHint": "点击标签筛选，可多选，再点取消",
-    "tagFilter": "标签筛选",
-    "allTags": "全部标签",
     "editNotes": "编辑备注",
     "openInBrowser": "在浏览器中打开",
     "noUrl": "没有网址",
@@ -133,7 +123,6 @@
     "moveUp": "上移",
     "titlePlaceholder": "例如：工作邮箱",
     "titleTooLong": "标题过长（上限 120 字）。",
-    "tagsInvalid": "标签过多或单个标签过长。",
     "showPasswords": "显示密码",
     "allTypes": "全部类型",
     "listView": "列表视图",
@@ -234,23 +223,8 @@
       "phone": "手机号",
       "password": "常用密码"
     },
-    "invalid": "预设值不能为空。"
-  },
-  "tag": {
-    "title": "标签",
-    "hint": "标签的名称与颜色都在这里统一维护；编辑条目时只能从列表中选择，不能新建",
-    "empty": "还没有标签",
-    "add": "新增标签",
-    "name": "标签名称",
-    "namePlaceholder": "例如：工作",
-    "color": "颜色",
-    "hex": "色值",
-    "edit": "编辑标签",
-    "deleteConfirm": "删除标签「%{name}」？它会同时从所有条目上移除。",
-    "noneHint": "还没有可选的标签：先在右上角「标签」里新建，才能给条目选择",
-    "nameInvalid": "标签名称无效：不能为空、不能含逗号，且最多 32 字",
-    "duplicate": "已有同名标签",
-    "colorInvalid": "颜色格式应为 #RRGGBB"
+    "invalid": "预设值不能为空。",
+    "saveCurrent": "存为预设"
   },
   "trash": {
     "empty": "回收站是空的",
@@ -424,7 +398,8 @@
     "actions": "操作",
     "loading": "加载中…",
     "retry": "重试",
-    "retrying": "重试中…"
+    "retrying": "重试中…",
+    "hex": "色值"
   },
   "category": {
     "color": "颜色",
@@ -454,7 +429,6 @@
     "selectedCount": "已选 %{count} 条",
     "skipped": "跳过 %{count} 行无法识别的内容",
     "editDraft": "调整这条草稿",
-    "tagsHint": "只有当前库里已有的标签会被保留，其他请先到「标签」里维护。",
     "editDone": "完成",
     "categoryHint": "这里选的分类会应用到本次导入的全部条目。",
     "import": "导入 %{count} 条",

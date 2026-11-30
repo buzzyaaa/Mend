@@ -13,8 +13,6 @@ import type {
   ListFilter,
   Preset,
   PresetInput,
-  Tag,
-  TagInput,
   VaultStatus,
 } from './types'
 
@@ -135,24 +133,6 @@ export function reorderPresets(fieldType: string, ids: string[]): void {
   return Vault.reorderPresets(fieldType, ids)
 }
 
-export function listTags(): Tag[] {
-  return Vault.listTags()
-}
-
-export function createTag(input: TagInput): Tag {
-  return Vault.createTag(input)
-}
-
-/** 改名时后端会把所有条目上的旧标签名一起换掉。 */
-export function updateTag(id: string, input: TagInput): Tag {
-  return Vault.updateTag(id, input)
-}
-
-/** 删除标签定义，同时从所有条目上摘掉这个标签。 */
-export function deleteTag(id: string): void {
-  return Vault.deleteTag(id)
-}
-
 export function generatePassword(options: GeneratorOptions): string {
   return Vault.generatePassword(options)
 }
@@ -223,10 +203,7 @@ export function savePreferences(json: string): void {
  *  `autoStartEnabled` / `setAutoStart`，直接调用会抛「不是函数」。UI 用它判断
  *  要不要显示/禁用开关，boot 校准也据此跳过。 */
 export function autoStartAvailable(): boolean {
-  return (
-    typeof Vault.autoStartEnabled === 'function' &&
-    typeof Vault.setAutoStart === 'function'
-  )
+  return typeof Vault.autoStartEnabled === 'function' && typeof Vault.setAutoStart === 'function'
 }
 
 /** 是否已在系统登录项里注册开机自启（桌面端之外恒为 false）。 */

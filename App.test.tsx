@@ -121,6 +121,9 @@ test('sets up a vault, creates an entry, and locks', async () => {
   await app.type('label:Title', 'GitHub')
   await app.type('label:Username', 'octocat')
   await app.type('label:Password', 's3cret')
+  // 字段旁「存为预设」直接保存当前输入，不需要先保存条目再回预设页手输。
+  await app.press('id:preset-add-username')
+  await app.wait(100)
   await app.press('text:Save')
   await app.waitFor('text:octocat')
   // 操作按钮全部摊在行内：原来「更多」菜单的触发器（Actions）不再存在。
@@ -192,11 +195,13 @@ test('sets up a vault, creates an entry, and locks', async () => {
   expect(app.spanStyle('id:settings-nav-vault >> text:Database file').color).not.toBe(inactiveColor)
   // 设置页已页面化：靠左侧导航的「列表」返回，不再有弹窗时代的关闭按钮。
   await app.press('id:nav-entries')
-  // 「预设值」在顶栏和列表工具栏各有一个入口（宽窗口下两个都在），取第一个即可，
-  // 它们打开的是同一个弹窗。
-  await app.press('label:Presets >> nth=0')
+  // 预设值已改为左侧导航的独立页面，点进去再回密码列表。
+  await app.press('id:nav-presets')
   await app.waitFor('text:Presets')
-  await app.press('id:presets-close')
+  // 新建条目时通过字段旁快捷按钮存的账号预设，应出现在这里。
+  expect(app.texts()).toContain('octocat')
+  await app.press('id:presets-back')
+  await app.waitFor('text:Passwords')
 
   await app.press('label:Lock')
   await app.waitFor('label:Master password')
@@ -265,10 +270,8 @@ test('batch delete selected entries requires confirmation', async () => {
   await app.waitFor('label:Master password')
 })
 
-// 标签改为库内独立维护（与预设值同级）：名称 + 颜色在右上角「标签」弹窗里
-// 新建/编辑/删除；条目编辑里只能从列表点选，标签列表为空时是灰色不可选提示，
-// 不再有逗号分隔的自由输入。
-test('tags are maintained in a dialog and only selectable on entries', async () => {
+// 分类编辑器的 ColorPicker：色相滑杆 + 十六进制输入框在弹窗里能正常渲染。
+test('category editor renders the color picker', async () => {
   const app = await open('./App.tsx', { platform: 'windows' })
   await app.setViewport(1100, 780)
   await app.waitFor('label:Master password')
@@ -281,172 +284,12 @@ test('tags are maintained in a dialog and only selectable on entries', async () 
   }
   await app.waitFor('text:Passwords')
 
-  // 还没有任何标签：编辑条目时标签区是灰色提示，没有可点的胶囊、也没有输入框。
-  await app.press('id:add-entry')
-  await app.waitFor('text:New entry')
-  expect(app.texts()).toContain(
-    'No tags available yet: create one in the “Tags” dialog at the top right first',
-  )
-  expect(app.shows('label:work')).toBe(false)
-  await app.press('text:Cancel')
-
-  // 右上角「标签」入口：新建两个标签（名称 + ColorPicker 默认色），列表里立刻出现。
-  await app.press('label:Tags >> nth=0')
-  await app.waitFor('label:Tag name')
-  await app.waitFor('label:Hex value')
-  await app.type('label:Tag name', 'work')
-  await app.press('label:Add tag')
-  await app.waitFor('label:work')
-  await app.type('label:Tag name', 'finance')
-  await app.press('label:Add tag')
-  await app.waitFor('label:finance')
-  await app.press('id:tags-close')
-
-  // 再次新建条目：标签用官方 Combobox 多选，弹层能在编辑 Dialog 里浮出并连续勾选。
-  await app.press('id:add-entry')
-  await app.waitFor('text:New entry')
-  await app.waitFor('id:entry-tags-combobox')
-  // 输入即打开并筛选，连续选两项；这条路径与真实鼠标操作一致。
-  await app.type('id:entry-tags-input', 'w')
-  await app.waitFor('text:work')
-  await app.press('text:work')
-  await app.clear('id:entry-tags-input')
-  await app.type('id:entry-tags-input', 'f')
-  await app.waitFor('text:finance')
-  await app.press('text:finance')
-  await app.clear('id:entry-tags-input')
-  // 选中的两个标签以胶囊形式留在组合框这一行，而不是另起一段。
-  expect(app.shows('id:entry-tags-combobox >> label:work')).toBe(true)
-  expect(app.shows('id:entry-tags-combobox >> label:finance')).toBe(true)
-  await app.type('label:Title', 'Tagged')
-  await app.press('text:Save')
-  await app.waitFor('text:Tagged')
-  expect(app.texts()).toContain('work')
-  expect(app.texts()).toContain('finance')
-
-  // 标签维护弹窗里改颜色：点编辑图标展开行内编辑器，ColorPicker 的色值输入框必须能渲染。
-  await app.press('label:Tags >> nth=0')
-  await app.waitFor('label:Tag name')
-  await app.press('label:Edit tag >> nth=0')
-  await app.waitFor('label:Hex value')
-  await app.press('label:Cancel')
-  await app.press('id:tags-close')
-
-  // 分类编辑复用同一个 ColorPicker：新增分类弹窗里也能看到 Hex value 输入框。
   await app.press('label:New group')
   await app.waitFor('label:Hex value')
   await app.press('text:Cancel')
 
   await app.press('label:Lock')
   await app.waitFor('label:Master password')
-})
-
-// 列表里的标签胶囊不再继承「打开网址」：点一次直接激活左上角标签筛选，
-// 再点一次取消；这一步同时证明筛选读的是胶囊上的标签而不是整行。
-test('clicking a tag pill in the list toggles the tag filter', async () => {
-  const app = await open('./App.tsx', { platform: 'windows' })
-  await app.setViewport(1100, 780)
-  await app.waitFor('label:Master password')
-  await app.type('label:Master password', 'test-password-1234')
-  if (app.shows('label:Confirm master password')) {
-    await app.type('label:Confirm master password', 'test-password-1234')
-    await app.press('Create and enter')
-  } else {
-    await app.press('text:Unlock')
-  }
-  await app.waitFor('text:Passwords')
-
-  try {
-    // 用例共用一个库：标签名与条目名用独立前缀，避免撞上前面用例的数据。
-    await app.press('label:Tags >> nth=0')
-    await app.waitFor('label:Tag name')
-    await app.type('label:Tag name', 'quickfilter')
-    await app.press('label:Add tag')
-    await app.press('id:tags-close')
-
-    await app.press('id:add-entry')
-    await app.waitFor('text:New entry')
-    await app.type('label:Title', 'Filter Target')
-    await app.type('label:URL', 'https://example.com')
-    await app.type('id:entry-tags-input', 'quickfilter')
-    await app.waitFor('text:quickfilter')
-    // 同名候选有两处可点：取第二个（组合框弹层里的候选项）。
-    await app.press('text:quickfilter >> nth=1')
-    expect(app.shows('id:entry-tags-combobox >> label:quickfilter')).toBe(true)
-    await app.press('text:Save')
-    await app.waitFor('text:Filter Target')
-
-    await app.press('id:add-entry')
-    await app.waitFor('text:New entry')
-    await app.type('label:Title', 'Plain Entry')
-    await app.press('text:Save')
-    await app.waitFor('text:Plain Entry')
-
-    // 点列表里的胶囊：左上角筛选入口带计数，未命中的条目被筛掉。
-    await app.press('label:Filter by tags: quickfilter')
-    await app.waitFor('label:Filter by tags (1)')
-    expect(app.shows('text:Filter Target')).toBe(true)
-    expect(app.shows('text:Plain Entry')).toBe(false)
-
-    // 再点一次同一胶囊取消筛选，列表恢复。
-    await app.press('label:Filter by tags: quickfilter')
-    await app.waitFor('text:Plain Entry')
-    expect(app.shows('label:Filter by tags (1)')).toBe(false)
-  } finally {
-    // 失败也要锁定：后续用例共用数据目录，留着解锁态会让它们卡在首屏。
-    await app.press('label:Lock').catch(() => {})
-    await app.waitFor('label:Master password').catch(() => {})
-  }
-})
-
-// 表格在单元格上盖了事件转发层，右键菜单必须挂在 DataTable 自己的 onContextMenu 上。
-// 菜单勾选状态来自条目当场持有的标签，点选后立即写回并刷新行内胶囊。
-test('right-clicking a title cell toggles tags in the system menu', async () => {
-  const app = await open('./App.tsx', { platform: 'windows' })
-  await app.setViewport(1100, 780)
-  await app.waitFor('label:Master password')
-  await app.type('label:Master password', 'test-password-1234')
-  if (app.shows('label:Confirm master password')) {
-    await app.type('label:Confirm master password', 'test-password-1234')
-    await app.press('Create and enter')
-  } else {
-    await app.press('text:Unlock')
-  }
-  await app.waitFor('text:Passwords')
-
-  try {
-    await app.press('label:Tags >> nth=0')
-    await app.waitFor('label:Tag name')
-    await app.type('label:Tag name', 'ctxmenutag')
-    await app.press('label:Add tag')
-    await app.press('id:tags-close')
-
-    await app.press('id:add-entry')
-    await app.waitFor('text:New entry')
-    await app.type('label:Title', 'Menu Target')
-    await app.type('id:entry-tags-input', 'ctxmenutag')
-    await app.waitFor('text:ctxmenutag')
-    await app.press('text:ctxmenutag >> nth=1')
-    await app.press('text:Save')
-    await app.waitFor('text:Menu Target')
-    expect(app.shows('label:Filter by tags: ctxmenutag')).toBe(true)
-
-    await app.rightClick('text:Menu Target')
-    const open = app.menu()
-    expect(open?.find((item) => item.label === 'ctxmenutag')?.checked).toBe(true)
-    await app.chooseMenuItem('ctxmenutag')
-    expect(app.shows('label:Filter by tags: ctxmenutag')).toBe(false)
-
-    await app.rightClick('text:Menu Target')
-    const reopened = app.menu()
-    expect(reopened?.find((item) => item.label === 'ctxmenutag')?.checked).toBe(false)
-    await app.chooseMenuItem('ctxmenutag')
-    expect(app.shows('label:Filter by tags: ctxmenutag')).toBe(true)
-  } finally {
-    await app.closeMenu().catch(() => {})
-    await app.press('label:Lock').catch(() => {})
-    await app.waitFor('label:Master password').catch(() => {})
-  }
 })
 
 // 侧栏「我的分组」支持鼠标拖动排序：拖完写 sort_order，锁定/解锁后仍是新顺序。

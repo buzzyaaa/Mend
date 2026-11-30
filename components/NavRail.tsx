@@ -16,7 +16,7 @@ import {
 import { Icon } from './Icon'
 import { IconButton } from './ui'
 
-/** 解锁后的功能导航栏：顶部只留「列表」，底部一组依次是
+/** 解锁后的功能导航栏：顶部依次是「密码列表 → 预设值」，底部一组依次是
  *  锁定 → 离线模式 → 切换数据库 → 设置（紧凑布局横向同序）。
  *  选中项用品牌色底 + 品牌色图标，与设置子导航的选中态一致。 */
 export function NavRail(props: { compact?: boolean }) {
@@ -128,6 +128,19 @@ export function NavRail(props: { compact?: boolean }) {
     />
   )
 
+  const presetsButton = (
+    <IconButton
+      icon="clipboard-list"
+      label={t('nav.presets')}
+      testID="nav-presets"
+      active={activePage() === 'presets'}
+      iconColor={activePage() === 'presets' ? token('primary') : undefined}
+      size={18}
+      class={'h-10 w-10 rounded-xl ' + (activePage() === 'presets' ? 'bg-primary/10' : '')}
+      onPress={() => activePage.set('presets')}
+    />
+  )
+
   /** 底部一组：锁定 → 离线 → 切换数据库 → 设置。 */
   const bottomActions = (
     <>
@@ -167,6 +180,7 @@ export function NavRail(props: { compact?: boolean }) {
     return (
       <View class="flex-row items-center justify-around border-t border-border bg-card px-2 py-1">
         {entriesButton}
+        {presetsButton}
         {bottomActions}
       </View>
     )
@@ -175,6 +189,7 @@ export function NavRail(props: { compact?: boolean }) {
   return (
     <View class="h-full w-16 shrink-0 items-center gap-2 border-r border-border bg-secondary py-3">
       {entriesButton}
+      {presetsButton}
       <View class="flex-1" />
       {bottomActions}
     </View>

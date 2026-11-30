@@ -4,17 +4,17 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform: Windows / macOS / Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
-[![Version](https://img.shields.io/badge/Version-0.6.12-green.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.6.13-green.svg)](./CHANGELOG.md)
 
 English | [简体中文](./README.zh-CN.md)
 
-Mend is a local-first, offline, encrypted personal password manager. It is built on **Native Shell (nsh 0.5.0)**: a TSX native view layer over a Rust core (SQLite + Argon2id + XChaCha20-Poly1305), with no WebView, no HTML/CSS pages and no frontend bundler. All storage and cryptography happen in Rust; desktop and mobile share the same adaptive UI from a single codebase.
+Mend is a local-first, offline, encrypted personal password manager. It is built on **Native Shell (nsh 0.7.2)**: a TSX native view layer over a Rust core (SQLite + Argon2id + XChaCha20-Poly1305), with no WebView, no HTML/CSS pages and no frontend bundler. All storage and cryptography happen in Rust; desktop and mobile share the same adaptive UI from a single codebase.
 
 ## ✨ Features
 
 - **Encrypted local vault** — a SQLite database where account names, passwords, emails, phone numbers, notes and preset values are encrypted before they touch the disk.
-- **Entry management** — title, username, password, URL, Markdown notes, tags and favorites.
-- **Organization** — color and emoji categories, archive, trash and preset values.
+- **Entry management** — title (with site icon and two-line ellipsis), username, password, URL, Markdown notes and favorites.
+- **Organization** — color and emoji categories, archive, trash and preset values managed from a dedicated left-nav page.
 - **Everyday tools** — strong password generator, search, sorting (recently updated / name / favorite / manual), copy-to-clipboard and open-in-browser.
 - **Comfort** — auto-lock, light / dark / system themes, English and Chinese interfaces.
 - **Backup** — encrypted `.mendbak` export and restore.
@@ -109,7 +109,7 @@ Windows releases are signed with a project key. We plan to move to a publicly tr
 
 Install the Native Shell CLI and a Rust toolchain before developing.
 
-**1. Install nsh CLI (0.5.0)**
+**1. Install nsh CLI (0.7.2)**
 
 ```powershell
 # Windows

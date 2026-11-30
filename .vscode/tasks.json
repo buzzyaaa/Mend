@@ -5,8 +5,9 @@
   "options": {
     "cwd": "${workspaceFolder}",
     "env": {
-      "PATH": "${env:LOCALAPPDATA}\\nsh\\bin;${env:USERPROFILE}\\.cargo\\bin;${env:USERPROFILE}\\tools\\msys64\\mingw64\\bin;${env:PATH}",
+      "PATH": "${env:LOCALAPPDATA}\\nsh\\bin;${workspaceFolder}\\.tools\\cargo-home\\bin;${env:USERPROFILE}\\.cargo\\bin;${env:USERPROFILE}\\tools\\msys64\\mingw64\\bin;${env:PATH}",
       "CARGO_HOME": "${workspaceFolder}\\.tools\\cargo-home",
+      "CARGO_TARGET_DIR": "${env:LOCALAPPDATA}\\nsh\\mend-target",
       "RUSTC_STAGE": "1",
       "TMP": "${workspaceFolder}\\.cargo\\tmp",
       "TEMP": "${workspaceFolder}\\.cargo\\tmp"

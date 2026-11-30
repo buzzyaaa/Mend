@@ -1,26 +1,10 @@
-import { Scroll, signal, Text, token, View, windowSize } from 'nsh'
-import { Dialog, Tab, Tabs } from 'nsh/base'
+import { signal, Text, View } from 'nsh'
+import { Tab, Tabs } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import {
-  confirm,
-  movePreset,
-  presets,
-  presetsOpen,
-  removePreset,
-  savePreset,
-} from '../lib/state'
+import { activePage, confirm, movePreset, presets, removePreset, savePreset } from '../lib/state'
 import type { Preset, PresetInput } from '../lib/types'
-import { Icon } from './Icon'
-import {
-  ActionButton,
-  EmptyState,
-  IconButton,
-  TextField,
-  MODAL_BACKDROP_CLASS,
-  MODAL_CLASS,
-  ModalFrame,
-} from './ui'
+import { ActionButton, EmptyState, IconButton, TextField } from './ui'
 
 const TYPES = ['username', 'email', 'phone', 'password'] as const
 type PresetType = (typeof TYPES)[number]
@@ -31,12 +15,7 @@ function typeLabel(type: string): string {
 
 /** 值在前面且必填，说明在后面且选填；点击任一字段就地编辑，失焦/回车/保存按钮提交。
  *  只提交被改的字段，说明可以清空。 */
-function PresetRow(props: {
-  preset: Preset
-  index: number
-  total: number
-  onInvalid: () => void
-}) {
+function PresetRow(props: { preset: Preset; index: number; total: number; onInvalid: () => void }) {
   const editing = signal<'value' | 'label' | null>(null)
   const draft = signal('')
   const busy = signal(false)
@@ -90,9 +69,7 @@ function PresetRow(props: {
               }
               style={{ numberOfLines: 1 }}
             >
-              {field === 'value'
-                ? props.preset.value
-                : props.preset.label.trim() || '—'}
+              {field === 'value' ? props.preset.value : props.preset.label.trim() || '—'}
             </Text>
           </View>
         }
@@ -162,7 +139,9 @@ function PresetRow(props: {
   )
 }
 
-export function PresetsDialog() {
+/** 预设值独立页面：左侧导航栏「密码列表」下方入口打开。
+ *  四类预设仍是本地加密存储，解锁后才可见；编辑条目时可一键取用或就地新增。 */
+export function PresetsPage() {
   const activeType = signal<PresetType>('username')
   const label = signal('')
   const value = signal('')
@@ -200,116 +179,98 @@ export function PresetsDialog() {
   }
 
   return (
-    <Dialog
-      open={presetsOpen()}
-      closeOnBackdropPress={false}
-      onOpenChange={(event) => {
-        if (!event.open) presetsOpen.set(false)
-      }}
-      onCancel={() => presetsOpen.set(false)}
-      accessibilityLabel={t('preset.title')}
-      class={MODAL_CLASS}
-      backdropClass={MODAL_BACKDROP_CLASS}
-      style={{ width: 720, maxWidth: '94%' }}
-    >
-      <ModalFrame
-        class="gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-xl"
-        maxHeight={Math.max(340, windowSize().height - 80)}
-      >
-        <View class="flex-row items-start gap-3">
-          <View class="flex-1 gap-0.5">
-            <Text class="text-sm font-semibold text-foreground">{t('preset.title')}</Text>
-            <Text class="text-xs text-muted-foreground">{t('preset.hint')}</Text>
-          </View>
-          <IconButton
-            icon="close"
-            label={t('common.close')}
-            testID="presets-close"
-            onPress={() => presetsOpen.set(false)}
-          />
+    <View class="h-full min-h-0 flex-col bg-background">
+      <View class="flex-row items-center gap-2 border-b border-border bg-card px-4 py-2">
+        <View class="flex-1 gap-0.5">
+          <Text class="text-sm font-semibold text-foreground">{t('preset.title')}</Text>
+          <Text class="text-xs text-muted-foreground">{t('preset.hint')}</Text>
         </View>
+        <ActionButton
+          icon="list"
+          label={t('entry.listTitle')}
+          variant="ghost"
+          class="h-7 px-2"
+          testID="presets-back"
+          onPress={() => activePage.set('entries')}
+        />
+      </View>
 
-        {/* 新增表单置顶：一行 [值（必填）][说明（选填）][新增]，新增到当前选中的类型 */}
-        <View class="gap-1.5 rounded-lg border border-border bg-muted/40 p-2.5">
-          <View class="flex-row items-center gap-2">
-            <View class="flex min-w-0 flex-1 flex-row items-center">
-              <TextField
-                value={value()}
-                onChange={value.set}
-                placeholder={t('preset.valuePlaceholder')}
-                maxLength={512}
-                accessibilityLabel={t('preset.value')}
-                onSubmit={() => void submit()}
-                class="h-8"
+      <View class="min-h-0 flex-1 overflow-hidden">
+        <View class="mx-auto flex h-full min-h-0 w-full max-w-[900px] flex-col gap-3 p-4">
+          {/* 新增表单置顶：一行 [值（必填）][说明（选填）][新增]，新增到当前选中的类型 */}
+          <View class="gap-1.5 rounded-lg border border-border bg-muted/40 p-2.5">
+            <View class="flex-row items-center gap-2">
+              <View class="flex min-w-0 flex-1 flex-row items-center">
+                <TextField
+                  value={value()}
+                  onChange={value.set}
+                  placeholder={t('preset.valuePlaceholder')}
+                  maxLength={512}
+                  accessibilityLabel={t('preset.value')}
+                  onSubmit={() => void submit()}
+                  class="h-8"
+                />
+              </View>
+              <View class="flex min-w-0 flex-1 flex-row items-center">
+                <TextField
+                  value={label()}
+                  onChange={label.set}
+                  placeholder={t('preset.labelPlaceholder')}
+                  maxLength={40}
+                  accessibilityLabel={t('preset.label')}
+                  onSubmit={() => void submit()}
+                  class="h-8"
+                />
+              </View>
+              <ActionButton
+                label={t('preset.addFor', { type: typeLabel(activeType()) })}
+                variant="primary"
+                icon="plus"
+                disabled={busy()}
+                onPress={() => void submit()}
               />
             </View>
-            <View class="flex min-w-0 flex-1 flex-row items-center">
-              <TextField
-                value={label()}
-                onChange={label.set}
-                placeholder={t('preset.labelPlaceholder')}
-                maxLength={40}
-                accessibilityLabel={t('preset.label')}
-                onSubmit={() => void submit()}
-                class="h-8"
-              />
-            </View>
-            <ActionButton
-              label={t('preset.addFor', { type: typeLabel(activeType()) })}
-              variant="primary"
-              icon="plus"
-              disabled={busy()}
-              onPress={() => void submit()}
-            />
+            <If when={error()}>
+              <Text class="text-xs text-destructive">{error()}</Text>
+            </If>
           </View>
-          <If when={error()}>
-            <Text class="text-xs text-destructive">{error()}</Text>
-          </If>
+
+          <Tabs class="flex-row gap-1 rounded-lg bg-muted p-1">
+            <Each of={TYPES} key={(type) => type}>
+              {(type) => (
+                <Tab
+                  selected={activeType() === type()}
+                  onPress={() => {
+                    activeType.set(type())
+                    resetForm()
+                  }}
+                  class="flex-1 items-center rounded-md px-2.5 py-1.5 selected:bg-card"
+                >
+                  <Text class="text-xs text-foreground">
+                    {`${typeLabel(type())} (${forType(type()).length})`}
+                  </Text>
+                </Tab>
+              )}
+            </Each>
+          </Tabs>
+
+          <View class="min-h-0 flex-1 gap-1.5">
+            <If when={forType(activeType()).length === 0}>
+              <EmptyState icon="clipboard-list" title={t('preset.empty')} />
+            </If>
+            <Each of={forType(activeType())} key={(preset) => preset.id}>
+              {(preset, index) => (
+                <PresetRow
+                  preset={preset()}
+                  index={index()}
+                  total={forType(activeType()).length}
+                  onInvalid={() => error.set(t('preset.invalid'))}
+                />
+              )}
+            </Each>
+          </View>
         </View>
-
-        <Tabs class="flex-row gap-1 rounded-lg bg-muted p-1">
-          <Each of={TYPES} key={(type) => type}>
-            {(type) => (
-              <Tab
-                selected={activeType() === type()}
-                onPress={() => {
-                  activeType.set(type())
-                  resetForm()
-                }}
-                class="flex-1 items-center rounded-md px-2.5 py-1.5 selected:bg-card"
-              >
-                <Text class="text-xs text-foreground">
-                  {`${typeLabel(type())} (${forType(type()).length})`}
-                </Text>
-              </Tab>
-            )}
-          </Each>
-        </Tabs>
-
-        <Scroll class="min-h-[160px] max-h-[260px]" contentClass="gap-1.5">
-          <If when={forType(activeType()).length === 0}>
-            <EmptyState icon="clipboard-list" title={t('preset.empty')} />
-          </If>
-          <Each of={forType(activeType())} key={(preset) => preset.id}>
-            {(preset, index) => (
-              <PresetRow
-                preset={preset()}
-                index={index()}
-                total={forType(activeType()).length}
-                onInvalid={() => error.set(t('preset.invalid'))}
-              />
-            )}
-          </Each>
-        </Scroll>
-
-        <View class="flex-row justify-end">
-          <ActionButton
-            label={t('common.close')}
-            variant="secondary"
-            onPress={() => presetsOpen.set(false)}
-          />
-        </View>
-      </ModalFrame>
-    </Dialog>
+      </View>
+    </View>
   )
 }

@@ -33,7 +33,7 @@ use zeroize::{Zeroize, Zeroizing};
 use crate::icons;
 use crate::dto::{
     Category, CategoryInput, EntryInput, EntrySummary, EntryView, GeneratorOptions,
-    IconFetchReport, ListFilter, Preset, PresetInput, Settings, Tag, TagInput, VaultStatus,
+    IconFetchReport, ListFilter, Preset, PresetInput, Settings, VaultStatus,
 };
 use crate::error::{coded, domain};
 
@@ -1068,7 +1068,6 @@ fn summary_of(row: &EntryRowEnc) -> EntrySummary {
         title: row.title.clone(),
         url: row.url.clone(),
         favorite: row.favorite,
-        tags: row.tags.clone(),
         created_at: row.created_at,
         updated_at: row.updated_at,
         deleted_at: row.deleted_at,
@@ -1089,12 +1088,6 @@ fn list_entries_sync(filter: ListFilter) -> Result<Vec<EntrySummary>, String> {
         .map(str::trim)
         .filter(|keyword| !keyword.is_empty())
         .map(str::to_lowercase);
-    let tag = filter
-        .tag
-        .as_deref()
-        .map(str::trim)
-        .filter(|tag| !tag.is_empty());
-
     let mut rows = match filter.bucket.as_str() {
         "trash" => db::list_trashed_entries(conn).map_err(domain)?,
         "archive" => db::list_archived_entries(conn).map_err(domain)?,
@@ -1116,10 +1109,6 @@ fn list_entries_sync(filter: ListFilter) -> Result<Vec<EntrySummary>, String> {
         }
         _ => db::list_entries(conn, None, None).map_err(domain)?,
     };
-
-    if let Some(tag) = tag {
-        rows.retain(|row| row.tags.iter().any(|value| value == tag));
-    }
 
     if let Some(keyword) = keyword {
         let mut matched = Vec::with_capacity(rows.len());
@@ -1173,7 +1162,6 @@ fn entry_view(view: entries::EntryView) -> EntryView {
         phone: view.phone,
         notes: view.notes,
         favorite: view.favorite,
-        tags: view.tags,
         created_at: view.created_at,
         updated_at: view.updated_at,
         deleted_at: view.deleted_at,
@@ -1193,7 +1181,8 @@ fn entry_input(input: EntryInput) -> entries::EntryInput {
         phone: input.phone,
         notes: input.notes,
         favorite: input.favorite,
-        tags: input.tags,
+        // 标签功能已移除；core 的 tags 列只保留空数组以兼容旧库结构。
+        tags: Vec::new(),
     }
 }
 
@@ -1454,100 +1443,6 @@ fn reorder_presets_sync(field_type: String, ids: Vec<String>) -> Result<(), Stri
     let backend = backend()?;
     require_session(&backend)?;
     db::reorder_presets(require_conn(&backend)?, &field_type, &ids).map_err(domain)
-}
-
-// ---------------------------------------------------------------------------
-// Tags
-// ---------------------------------------------------------------------------
-
-fn tag_of(row: db::TagRow) -> Tag {
-    Tag {
-        id: row.id,
-        name: row.name,
-        color: row.color,
-        sort_order: row.sort_order,
-    }
-}
-
-/// 标签名校验失败统一变成 `tag_invalid`；前端只按 code 取本地化文案。
-fn validate_tag_name(name: &str) -> Result<String, String> {
-    mend_core::tags::validate_name(name).map_err(|err| coded("tag_invalid", err.to_string()))
-}
-
-fn validate_tag_color(color: &Option<String>, fallback_index: usize) -> Result<String, String> {
-    mend_core::tags::validate_color(color.as_deref(), fallback_index)
-        .map_err(|err| coded("tag_color_invalid", err.to_string()))
-}
-
-/// 同库内标签名称唯一（大小写不敏感）；`except_id` 为编辑时的自身 id。
-fn ensure_tag_name_free(
-    rows: &[db::TagRow],
-    name: &str,
-    except_id: Option<&str>,
-) -> Result<(), String> {
-    let lower = name.to_lowercase();
-    if rows
-        .iter()
-        .any(|row| Some(row.id.as_str()) != except_id && row.name.to_lowercase() == lower)
-    {
-        return Err(coded("tag_duplicate", "标签名称已存在"));
-    }
-    Ok(())
-}
-
-fn list_tags_sync() -> Result<Vec<Tag>, String> {
-    let backend = backend()?;
-    require_session(&backend)?;
-    let rows = db::list_tag_defs(require_conn(&backend)?).map_err(domain)?;
-    Ok(rows.into_iter().map(tag_of).collect())
-}
-
-fn create_tag_sync(input: TagInput) -> Result<Tag, String> {
-    let backend = backend()?;
-    require_session(&backend)?;
-    let conn = require_conn(&backend)?;
-    let name = validate_tag_name(&input.name)?;
-    let rows = db::list_tag_defs(conn).map_err(domain)?;
-    ensure_tag_name_free(&rows, &name, None)?;
-    let color = validate_tag_color(&input.color, rows.len())?;
-    let sort_order = db::next_tag_sort(conn).map_err(domain)?;
-    let row = db::TagRow {
-        id: Uuid::new_v4().to_string(),
-        name,
-        color,
-        sort_order,
-        created_at: db::now_ms(),
-    };
-    db::insert_tag_def(conn, &row).map_err(domain)?;
-    Ok(tag_of(row))
-}
-
-fn update_tag_sync(id: String, input: TagInput) -> Result<Tag, String> {
-    let backend = backend()?;
-    require_session(&backend)?;
-    let conn = require_conn(&backend)?;
-    let name = validate_tag_name(&input.name)?;
-    let rows = db::list_tag_defs(conn).map_err(domain)?;
-    let existing = rows
-        .iter()
-        .find(|row| row.id == id)
-        .ok_or_else(|| coded("not_found", format!("标签 {id}")))?;
-    ensure_tag_name_free(&rows, &name, Some(&id))?;
-    let color = validate_tag_color(&input.color, existing.sort_order.max(0) as usize)?;
-    let sort_order = existing.sort_order;
-    db::rename_tag_def(conn, &id, &name, &color).map_err(domain)?;
-    Ok(Tag {
-        id,
-        name,
-        color,
-        sort_order,
-    })
-}
-
-fn delete_tag_sync(id: String) -> Result<(), String> {
-    let backend = backend()?;
-    require_session(&backend)?;
-    db::delete_tag_def(require_conn(&backend)?, &id).map_err(domain)
 }
 
 // ---------------------------------------------------------------------------
@@ -1920,22 +1815,6 @@ pub fn reorder_presets(field_type: String, ids: Vec<String>) -> Result<(), Strin
     reorder_presets_sync(field_type, ids)
 }
 
-pub fn list_tags() -> Result<Vec<Tag>, String> {
-    list_tags_sync()
-}
-
-pub fn create_tag(input: TagInput) -> Result<Tag, String> {
-    create_tag_sync(input)
-}
-
-pub fn update_tag(id: String, input: TagInput) -> Result<Tag, String> {
-    update_tag_sync(id, input)
-}
-
-pub fn delete_tag(id: String) -> Result<(), String> {
-    delete_tag_sync(id)
-}
-
 pub fn generate_password(options: GeneratorOptions) -> Result<String, String> {
     generate_password_sync(options)
 }
@@ -2061,7 +1940,6 @@ mod tests {
             phone: "13800138000".into(),
             notes: "# hello".into(),
             favorite: false,
-            tags: vec!["work".into()],
         }
     }
 
@@ -2114,7 +1992,6 @@ mod tests {
             bucket: "all".into(),
             category_id: None,
             keyword: None,
-            tag: None,
         })
         .unwrap();
         assert_eq!(all.len(), 1);
@@ -2123,7 +2000,6 @@ mod tests {
             bucket: "all".into(),
             category_id: None,
             keyword: Some("octocat".into()),
-            tag: None,
         })
         .unwrap();
         assert_eq!(searched.len(), 1);
@@ -2137,7 +2013,6 @@ mod tests {
                 bucket: "archive".into(),
                 category_id: None,
                 keyword: None,
-                tag: None,
             })
             .unwrap()
             .len(),
@@ -2151,7 +2026,6 @@ mod tests {
                 bucket: "trash".into(),
                 category_id: None,
                 keyword: None,
-                tag: None,
             })
             .unwrap()
             .len(),
@@ -2231,7 +2105,6 @@ mod tests {
                 bucket: "all".into(),
                 category_id: None,
                 keyword: None,
-                tag: None,
             })
             .unwrap()
             .is_empty()
@@ -2256,7 +2129,6 @@ mod tests {
                 bucket: "all".into(),
                 category_id: None,
                 keyword: None,
-                tag: None,
             })
             .unwrap()
             .len(),

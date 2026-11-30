@@ -17,6 +17,14 @@
 # cc-rs 的临时目录权限报错与 proc-macro2 的 probe 清理报错。
 # 注意：仓库根 .cargo/config.toml 的 [env] 已把构建脚本 TMP/TEMP 固定到同一目录，
 # 所以裸跑 nsh dev 也可以；这里只是让当前会话里的其他工具同样受益。
+#
+# 编译加速：sccache 为可选方案且默认关闭（仅 MEND_USE_SCCACHE=1 时启用，
+# 见 docs/09-env-setup.md §2.4）；主要加速手段是 Windows Defender 排除项（§2.5）。
+#
+# target 缓存外置：CARGO_TARGET_DIR 统一指到 %LOCALAPPDATA%\nsh\mend-target
+# （已在 Defender 排除项里），nsh 的 .nsh/rust 宿主、native、core 三套构建
+# 共用这一个目录：重新拉代码 / 清理仓库不会丢缓存，也能复用相同依赖的产物。
+# 调用方显式设置了 CARGO_TARGET_DIR 时不覆盖。
 
 # 编码约定：本文件必须保存为「UTF-8 with BOM」。Windows PowerShell 5.1 对无 BOM 的
 # .ps1 按系统 ANSI(GBK) 解码，中文注释会被错切成非法语法（表现为「表达式或语句中
@@ -69,6 +77,34 @@ if (-not $env:CARGO_HOME -and $repoRoot) {
   $env:CARGO_HOME = [IO.Path]::GetFullPath($cargoHome)
 }
 
+# target 缓存外置到 %LOCALAPPDATA%\nsh\mend-target（Defender 排除目录）：
+# 重新拉代码 / 删仓库 target 不丢缓存，三套构建共用一份依赖产物。
+if (-not $env:CARGO_TARGET_DIR) {
+  $targetDir = Join-Path $env:LOCALAPPDATA "nsh\mend-target"
+  if (-not (Test-Path $targetDir)) { New-Item -ItemType Directory -Force $targetDir | Out-Null }
+  $env:CARGO_TARGET_DIR = [IO.Path]::GetFullPath($targetDir)
+}
+
+# sccache（默认关闭，显式开启）：sccache 服务端在部分 Windows 环境（Defender/沙箱
+# 与命名管道 IPC 组合）下会出现客户端连不上服务端而挂死、或服务端写 dep-info
+# 报 os error 5 的问题（2026-11-30 实测）。因此只有显式设 MEND_USE_SCCACHE=1
+# 且装好 sccache 时才启用；装了但未显式开启时只把 bin 加入 PATH 备用。
+$sccacheBinDir = Join-Path $env:CARGO_HOME 'bin'
+$sccacheExe = Join-Path $sccacheBinDir 'sccache.exe'
+if (Test-Path $sccacheExe) {
+  if ($env:PATH -notlike "*$sccacheBinDir*") {
+    $env:PATH = "$sccacheBinDir;$env:PATH"
+  }
+  if ($env:MEND_USE_SCCACHE -eq '1') {
+    $env:RUSTC_WRAPPER = 'sccache'
+    if ($repoRoot) {
+      $sccacheDir = Join-Path $repoRoot '.tools\sccache-cache'
+      if (-not (Test-Path $sccacheDir)) { New-Item -ItemType Directory -Force $sccacheDir | Out-Null }
+      $env:SCCACHE_DIR = [IO.Path]::GetFullPath($sccacheDir)
+    }
+  }
+}
+
 # 临时目录固定在仓库内 .cargo/tmp：cc-rs（ring、rusqlite 等）在 %LOCALAPPDATA%\Temp
 # 建临时文件偶被拒绝（Cannot create temporary file ... Permission denied，gcc 退出码 3）。
 if ($repoRoot) {
@@ -87,8 +123,11 @@ $env:RUSTC_STAGE = '1'
 $env:MEND_DEV_ENV = '1'
 
 Write-Host "[dev-env] PATH initialized (nsh=$(if ($nshPathEntry) { $nshPathEntry } else { '<not installed>' }), CARGO_HOME=$env:CARGO_HOME, TMP=$env:TMP)"
+Write-Host "[dev-env] CARGO_TARGET_DIR=$(if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { '<repo default>' })"
+Write-Host "[dev-env] RUSTC_WRAPPER=$(if ($env:RUSTC_WRAPPER) { $env:RUSTC_WRAPPER } else { '<none>' }), SCCACHE_DIR=$(if ($env:SCCACHE_DIR) { $env:SCCACHE_DIR } else { '<none>' })"
 rustc --version
 cargo --version
 nsh --version
 gcc --version | Select-Object -First 1
 git --version
+if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --version }

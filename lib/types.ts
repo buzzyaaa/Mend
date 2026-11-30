@@ -14,8 +14,6 @@ export type {
   ListFilter,
   Preset,
   PresetInput,
-  Tag,
-  TagInput,
   VaultStatus,
 } from 'mend/native'
 
@@ -25,8 +23,7 @@ export type ThemeMode = 'system' | 'light' | 'dark'
  *  0.5.0 起账号+密码、邮箱+手机号各合并为一格，旧的四列偏好在读取时迁移。 */
 export type ColumnKey = 'credentials' | 'contact' | 'notes'
 
-/** 表格列标识：首尾固定列 + 数据列。列宽不可拖动，由表格按窗口宽度分配。
- *  标签不再独占一列：它写在标题下面，与标题共用 name 列。 */
+/** 表格列标识：首尾固定列 + 数据列。列宽不可拖动，由表格按窗口宽度分配。 */
 export type TableColumnKey =
   'check' | 'name' | 'category' | 'credentials' | 'contact' | 'notes' | 'actions'
 

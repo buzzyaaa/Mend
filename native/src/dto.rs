@@ -31,8 +31,6 @@ pub struct EntrySummary {
     pub url: Option<String>,
     /// Starred.
     pub favorite: bool,
-    /// Plaintext tags.
-    pub tags: Vec<String>,
     /// Created at, milliseconds since the Unix epoch.
     pub created_at: i64,
     /// Updated at, milliseconds since the Unix epoch.
@@ -68,8 +66,6 @@ pub struct EntryView {
     pub notes: String,
     /// Starred.
     pub favorite: bool,
-    /// Tags.
-    pub tags: Vec<String>,
     /// Created at, milliseconds since the Unix epoch.
     pub created_at: i64,
     /// Updated at, milliseconds since the Unix epoch.
@@ -103,8 +99,6 @@ pub struct EntryInput {
     pub notes: String,
     /// Starred.
     pub favorite: bool,
-    /// Tags.
-    pub tags: Vec<String>,
 }
 
 /// Filter for `list_entries`.
@@ -116,8 +110,6 @@ pub struct ListFilter {
     pub category_id: Option<String>,
     /// Case-insensitive search over title/account/email/phone/URL/notes.
     pub keyword: Option<String>,
-    /// Tag that must be present.
-    pub tag: Option<String>,
 }
 
 /// A category and its live entry count.
@@ -172,28 +164,6 @@ pub struct PresetInput {
     pub label: String,
     /// Plaintext value.
     pub value: String,
-}
-
-/// A tag definition: the name plus the color its pill is drawn with.
-#[derive(Debug, Clone, Default, PartialEq, JsObject)]
-pub struct Tag {
-    /// Tag id.
-    pub id: String,
-    /// Display name, unique (case-insensitive) inside the vault.
-    pub name: String,
-    /// `#RRGGBB` pill color.
-    pub color: String,
-    /// Order inside the tag list.
-    pub sort_order: i64,
-}
-
-/// Tag input from the tag manager.
-#[derive(Debug, Clone, Default, PartialEq, JsObject)]
-pub struct TagInput {
-    /// Display name; the only required field.
-    pub name: String,
-    /// `#RRGGBB`; `null`/empty falls back to the built-in palette.
-    pub color: Option<String>,
 }
 
 /// Password generator options.

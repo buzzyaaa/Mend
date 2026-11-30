@@ -19,7 +19,6 @@ export interface PasteEntry {
   email: string
   phone: string
   notes: string
-  tags: string[]
   favorite: boolean
   /** 分类名，导入时按名称匹配库内已有分类；不存在则落到未分类。 */
   categoryName: string | null
@@ -35,90 +34,82 @@ export interface PasteParseResult {
 }
 
 type FieldKey =
-  | 'title'
-  | 'url'
-  | 'username'
-  | 'password'
-  | 'email'
-  | 'phone'
-  | 'notes'
-  | 'tags'
-  | 'favorite'
-  | 'category'
+  'title' | 'url' | 'username' | 'password' | 'email' | 'phone' | 'notes' | 'favorite' | 'category'
 
 const MAX_ENTRIES = 200
 
 /** 键名先去空格、下划线、连字符并转小写，再查表。 */
 function normalizeKey(raw: string): string {
-  return raw.trim().toLowerCase().replace(/[\s_\-]/g, '')
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_\-]/g, '')
 }
 
 const FIELD_ALIASES: Record<string, FieldKey> = {
-  '标题': 'title',
-  '名称': 'title',
-  '网站': 'title',
-  '站点': 'title',
-  '服务': 'title',
-  '应用': 'title',
-  '项目': 'title',
-  'title': 'title',
-  'name': 'title',
-  'site': 'title',
-  'service': 'title',
-  'app': 'title',
-  '网址': 'url',
-  '链接': 'url',
-  '地址': 'url',
-  '站点地址': 'url',
-  'url': 'url',
-  'link': 'url',
-  'website': 'url',
-  'websiteurl': 'url',
-  'homepage': 'url',
-  '账号': 'username',
-  '用户名': 'username',
-  '用户': 'username',
-  '登录名': 'username',
-  '登录账号': 'username',
-  '登陆账号': 'username',
-  'username': 'username',
-  'user': 'username',
-  'account': 'username',
-  'login': 'username',
-  '密码': 'password',
-  '口令': 'password',
-  'password': 'password',
-  'pwd': 'password',
-  'pass': 'password',
-  '邮箱': 'email',
-  '电子邮箱': 'email',
-  '邮件': 'email',
-  'email': 'email',
-  'mail': 'email',
-  '手机号': 'phone',
-  '手机': 'phone',
-  '电话': 'phone',
-  '联系电话': 'phone',
-  'phone': 'phone',
-  'tel': 'phone',
-  'mobile': 'phone',
-  '备注': 'notes',
-  '说明': 'notes',
-  '描述': 'notes',
-  'notes': 'notes',
-  'note': 'notes',
-  'remark': 'notes',
-  'comment': 'notes',
-  'description': 'notes',
-  '标签': 'tags',
-  'tags': 'tags',
-  '星标': 'favorite',
-  '收藏': 'favorite',
-  'favorite': 'favorite',
-  'star': 'favorite',
-  '分类': 'category',
-  '分组': 'category',
-  'category': 'category',
+  标题: 'title',
+  名称: 'title',
+  网站: 'title',
+  站点: 'title',
+  服务: 'title',
+  应用: 'title',
+  项目: 'title',
+  title: 'title',
+  name: 'title',
+  site: 'title',
+  service: 'title',
+  app: 'title',
+  网址: 'url',
+  链接: 'url',
+  地址: 'url',
+  站点地址: 'url',
+  url: 'url',
+  link: 'url',
+  website: 'url',
+  websiteurl: 'url',
+  homepage: 'url',
+  账号: 'username',
+  用户名: 'username',
+  用户: 'username',
+  登录名: 'username',
+  登录账号: 'username',
+  登陆账号: 'username',
+  username: 'username',
+  user: 'username',
+  account: 'username',
+  login: 'username',
+  密码: 'password',
+  口令: 'password',
+  password: 'password',
+  pwd: 'password',
+  pass: 'password',
+  邮箱: 'email',
+  电子邮箱: 'email',
+  邮件: 'email',
+  email: 'email',
+  mail: 'email',
+  手机号: 'phone',
+  手机: 'phone',
+  电话: 'phone',
+  联系电话: 'phone',
+  phone: 'phone',
+  tel: 'phone',
+  mobile: 'phone',
+  备注: 'notes',
+  说明: 'notes',
+  描述: 'notes',
+  notes: 'notes',
+  note: 'notes',
+  remark: 'notes',
+  comment: 'notes',
+  description: 'notes',
+  星标: 'favorite',
+  收藏: 'favorite',
+  favorite: 'favorite',
+  star: 'favorite',
+  分类: 'category',
+  分组: 'category',
+  category: 'category',
 }
 
 function fieldOf(raw: string): FieldKey | null {
@@ -134,7 +125,6 @@ function emptyEntry(): PasteEntry {
     email: '',
     phone: '',
     notes: '',
-    tags: [],
     favorite: false,
     categoryName: null,
   }
@@ -142,17 +132,6 @@ function emptyEntry(): PasteEntry {
 
 function isTruthy(value: string): boolean {
   return ['1', '是', 'yes', 'true', 'on', 'y', '✓'].includes(value.trim().toLowerCase())
-}
-
-function splitTags(value: string): string[] {
-  const seen = new Set<string>()
-  for (const raw of value.split(/[,，;；]/)) {
-    const tag = raw.trim()
-    if (!tag || tag.length > 32) continue
-    seen.add(tag)
-    if (seen.size >= 8) break
-  }
-  return [...seen]
 }
 
 /** 无表头时按特征识别网址 / 邮箱 / 手机号，其余依次落到标题、账号、密码、备注。 */
@@ -192,7 +171,6 @@ function finalize(entry: PasteEntry, index: number): PasteEntry | null {
     email: entry.email.trim(),
     phone: entry.phone.trim(),
     notes: entry.notes.trim(),
-    tags: entry.tags,
     favorite: entry.favorite,
     categoryName: entry.categoryName?.trim() || null,
   }
@@ -202,7 +180,12 @@ function finalize(entry: PasteEntry, index: number): PasteEntry | null {
   if (!cleaned.title) cleaned.title = `导入条目 ${index + 1}`
   // 全空行不应变成条目。
   const hasValue =
-    cleaned.username || cleaned.password || cleaned.email || cleaned.phone || cleaned.notes || cleaned.url
+    cleaned.username ||
+    cleaned.password ||
+    cleaned.email ||
+    cleaned.phone ||
+    cleaned.notes ||
+    cleaned.url
   return hasValue || entry.title.trim() ? cleaned : null
 }
 
@@ -230,9 +213,6 @@ function assign(entry: PasteEntry, field: FieldKey, value: string): void {
       break
     case 'notes':
       entry.notes = trimmed
-      break
-    case 'tags':
-      entry.tags = splitTags(value)
       break
     case 'favorite':
       entry.favorite = isTruthy(value)
@@ -307,7 +287,10 @@ function isSeparator(line: string): boolean {
 
 /** 从带序号 / 项目符号的行里取出标题文字。 */
 function plainTitle(line: string): string {
-  return line.trim().replace(/^(?:[-*•]\s+|\d+[.)]\s+)/, '').trim()
+  return line
+    .trim()
+    .replace(/^(?:[-*•]\s+|\d+[.)]\s+)/, '')
+    .trim()
 }
 
 function parseTable(lines: string[]): PasteParseResult {
@@ -461,7 +444,10 @@ export function parsePastedEntries(raw: string): PasteParseResult {
 
   const commaHeader = headerFields(splitDelimited(first, ','))
   const tabHeader = headerFields(splitDelimited(first, '\t'))
-  if (commaHeader && (!tabHeader || splitDelimited(first, ',').length >= splitDelimited(first, '\t').length)) {
+  if (
+    commaHeader &&
+    (!tabHeader || splitDelimited(first, ',').length >= splitDelimited(first, '\t').length)
+  ) {
     return parseDelimitedWithHeader(meaningful, ',', 'csv')
   }
   if (tabHeader) return parseDelimitedWithHeader(meaningful, '\t', 'delimited')
@@ -471,7 +457,10 @@ export function parsePastedEntries(raw: string): PasteParseResult {
   }
 
   const pipeRows = meaningful.filter((line) => line.includes('|'))
-  if (pipeRows.length === meaningful.length && pipeRows.every((line) => line.split('|').length >= 3)) {
+  if (
+    pipeRows.length === meaningful.length &&
+    pipeRows.every((line) => line.split('|').length >= 3)
+  ) {
     return parseHeaderlessRows(meaningful, '|')
   }
   const tabRows = meaningful.filter((line) => line.includes('\t'))
@@ -488,13 +477,11 @@ export function parsePastedEntries(raw: string): PasteParseResult {
   return { format: 'lines', entries, skipped }
 }
 
-/** 把草稿转成原生接口需要的 EntryInput。tags 只保留库内已定义标签，避免绕过标签维护。 */
+/** 把草稿转成原生接口需要的 EntryInput。 */
 export function toEntryInput(
   draft: PasteEntry,
   categoryId: string | null,
-  definedTags: string[],
 ): import('./types').EntryInput {
-  const allowed = new Set(definedTags)
   return {
     categoryId,
     title: draft.title,
@@ -505,6 +492,5 @@ export function toEntryInput(
     phone: draft.phone,
     notes: draft.notes,
     favorite: draft.favorite,
-    tags: draft.tags.filter((tag) => allowed.has(tag)),
   }
 }

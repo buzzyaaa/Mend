@@ -7,6 +7,20 @@
 
 ## [Unreleased]
 
+## [0.6.13] - 2026-11-30
+
+#### Added
+- **预设值独立页面**：左侧导航「密码列表」下方新增「预设值」入口，点击作为独立页面打开；预设值不再占据顶部工具栏。新增 / 编辑条目时，账号、密码、邮箱、手机号四个字段标签右侧都有「存为预设」文字按钮，可把当前输入一键保存为对应类型的预设值。
+- **标题列两行显示**：列表标题列只保留站点图标与标题，图标和标题垂直居中，标题最多两行、超出省略。
+
+#### Changed
+- **工具栏顺序**：列表工具栏第二行调整为「排序 / 显示密码 / 显示列」，「显示列」按钮移到「显示密码」右侧。
+- **外壳升级到 nsh 0.7.2**：本地、CI、发布流程与 `nsh-core` 同步锁定 0.7.2；修复 Windows 11 上任务栏图标退回通用图标的问题。
+- **编译加速**：Windows Defender 排除仓库目录与 `%LOCALAPPDATA%\nsh`（需管理员手动添加），规避构建产物 `Permission denied` 与增量缓存频繁失效；实测全量重建 `mend-native` 约 3 分钟。**target 缓存外置**：`CARGO_TARGET_DIR` 统一指到 `%LOCALAPPDATA%\nsh\mend-target`（`dev-env.ps1`、`.vscode/tasks.json` 与 rust-analyzer 工作区设置三处注入），`.nsh/rust`、`native`、`core` 共用一份依赖产物，重新拉代码 / 清理仓库不丢缓存。sccache 为可选方案且**默认关闭**（`MEND_USE_SCCACHE=1` 显式开启）：本机实测其服务端在 Defender 排除目录下存在挂死与 dep-info 写入被拒（os error 5）问题，详见 `docs/09-env-setup.md` §2.3～§2.5。
+
+#### Removed
+- **标签功能**：移除标签维护弹窗、标签筛选菜单、条目标签选择与右键标签菜单，以及对应的 UI 状态、native DTO/API/service、i18n 文案、测试与图标资源。旧库的 `entries.tags` / `tag_defs` 列和表仅保留作历史库兼容，应用不再写入或暴露。
+
 ## [0.6.12] - 2026-11-27
 
 #### Fixed

@@ -7,14 +7,7 @@ import { errorText } from '../lib/errors'
 import * as native from '../lib/native'
 import { parsePastedEntries, toEntryInput } from '../lib/paste-import'
 import type { PasteEntry, PasteFormat } from '../lib/paste-import'
-import {
-  categories,
-  pasteImportOpen,
-  refreshCategories,
-  refreshEntries,
-  tags,
-  toast,
-} from '../lib/state'
+import { categories, pasteImportOpen, refreshCategories, refreshEntries, toast } from '../lib/state'
 import { Icon } from './Icon'
 import {
   ActionButton,
@@ -38,7 +31,7 @@ const FORMAT_KEYS: Record<PasteFormat, string> = {
 /** 本地粘贴导入：粘贴文本 → 本地解析 → 预览/微调 → 走原生接口加密入库。
  *
  *  全程不联网、不把明文交给任何外部程序；弹窗内的明文草稿只存在于内存，
- *  关闭或锁定后随组件卸载。标签只取库内已定义的名字，分类按名称匹配。 */
+ *  关闭或锁定后随组件卸载。分类按名称匹配。 */
 export function PasteImportDialog() {
   const raw = signal('')
   const drafts = signal<PasteEntry[]>([])
@@ -126,7 +119,7 @@ export function PasteImportDialog() {
     const draft = drafts()[index]
     if (!draft) return
     editingIndex.set(index)
-    editing.set({ ...draft, tags: [...draft.tags] })
+    editing.set({ ...draft })
   }
 
   function finishEdit() {
@@ -139,23 +132,10 @@ export function PasteImportDialog() {
   }
 
   function setEditField(
-    field: 'title' | 'username' | 'password' | 'email' | 'phone' | 'notes' | 'tags',
+    field: 'title' | 'username' | 'password' | 'email' | 'phone' | 'notes',
     value: string,
   ) {
-    editing.update((current) => {
-      if (!current) return current
-      if (field === 'tags') {
-        return {
-          ...current,
-          tags: value
-            .split(/[,，;；]/)
-            .map((tag) => tag.trim())
-            .filter((tag) => tag.length > 0 && tag.length <= 32)
-            .slice(0, 8),
-        }
-      }
-      return { ...current, [field]: value }
-    })
+    editing.update((current) => (current ? { ...current, [field]: value } : current))
   }
 
   function importSelected() {
@@ -168,9 +148,8 @@ export function PasteImportDialog() {
     busy.set(true)
     error.set('')
     try {
-      const defined = tags().map((tag) => tag.name)
       for (const draft of list) {
-        native.createEntry(toEntryInput(draft, categoryId(), defined))
+        native.createEntry(toEntryInput(draft, categoryId()))
       }
       refreshCategories()
       refreshEntries()
@@ -222,7 +201,12 @@ export function PasteImportDialog() {
           onPress={parse}
           disabled={raw().trim().length === 0 || busy()}
         />
-        <ActionButton label={t('pasteImport.clear')} variant="ghost" onPress={clearAll} disabled={busy()} />
+        <ActionButton
+          label={t('pasteImport.clear')}
+          variant="ghost"
+          onPress={clearAll}
+          disabled={busy()}
+        />
         <If when={parsed()}>
           <Text class="flex-1 text-right text-xs text-muted-foreground">
             {t('pasteImport.parsed', { count: drafts().length, format: t(FORMAT_KEYS[format()]) })}
@@ -299,8 +283,14 @@ export function PasteImportDialog() {
           <If when={editing()}>
             <View class="gap-2 rounded-md border border-primary/30 bg-background p-3">
               <View class="flex-row items-center justify-between">
-                <Text class="text-xs font-medium text-foreground">{t('pasteImport.editDraft')}</Text>
-                <IconButton icon="close" label={t('common.close')} onPress={() => editing.set(null)} />
+                <Text class="text-xs font-medium text-foreground">
+                  {t('pasteImport.editDraft')}
+                </Text>
+                <IconButton
+                  icon="close"
+                  label={t('common.close')}
+                  onPress={() => editing.set(null)}
+                />
               </View>
               <View class="flex-row gap-2">
                 <View class="flex-1">
@@ -360,13 +350,6 @@ export function PasteImportDialog() {
                   accessibilityLabel={t('entry.url')}
                 />
               </Field>
-              <Field label={t('entry.tags')} hint={t('pasteImport.tagsHint')}>
-                <TextField
-                  value={editing()?.tags.join(', ') ?? ''}
-                  onChange={(value) => setEditField('tags', value)}
-                  accessibilityLabel={t('entry.tags')}
-                />
-              </Field>
               <Field label={t('entry.notes')}>
                 <TextField
                   value={editing()?.notes ?? ''}
@@ -377,7 +360,11 @@ export function PasteImportDialog() {
                 />
               </Field>
               <View class="flex-row justify-end">
-                <ActionButton label={t('pasteImport.editDone')} variant="secondary" onPress={finishEdit} />
+                <ActionButton
+                  label={t('pasteImport.editDone')}
+                  variant="secondary"
+                  onPress={finishEdit}
+                />
               </View>
             </View>
           </If>
@@ -400,7 +387,12 @@ export function PasteImportDialog() {
       </If>
 
       <View class="flex-row justify-end gap-2 pt-1">
-        <ActionButton label={t('common.cancel')} variant="ghost" onPress={close} disabled={busy()} />
+        <ActionButton
+          label={t('common.cancel')}
+          variant="ghost"
+          onPress={close}
+          disabled={busy()}
+        />
         <ActionButton
           label={t('pasteImport.import', { count: selectedCount() })}
           variant="primary"

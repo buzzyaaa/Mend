@@ -71,7 +71,7 @@ nsh certify --root keys/root.secret --key keys/release.pub \
 
 版本与构建号：`nsh package` / `nsh publish` 使用 tag 版本（去掉前缀 `v`）和 `github.run_number` 作为构建号；同一发布的整包与 OTA 包使用相同构建号。
 
-**外壳版本锁定（`NSH_VERSION`）**：CI 通过 `NSH_VERSION=v0.7.1`（workflow 顶层 env，install.ps1 / install.sh 都读它）安装与本地开发、`.nsh/types`、docs 一致的 nsh。此前 nsh 0.7.0 外壳在**打包（非 dev）环境**下 `Tray.set` 不生效——托盘图标从未被添加（Windows `NotifyIconSettings` 注册表无该 exe 记录），dev 模式正常；升级到新外壳版本前，必须先在本地 `nsh package` 产物上回归：托盘出现（含隐藏图标溢出区）、关闭按钮行为、托盘菜单召回。
+**外壳版本锁定（`NSH_VERSION`）**：CI 通过 `NSH_VERSION=v0.7.2`（workflow 顶层 env，install.ps1 / install.sh 都读它）安装与本地开发、`.nsh/types`、docs 一致的 nsh。历史坑：nsh 0.7.0 外壳在**打包（非 dev）环境**下 `Tray.set` 不生效——托盘图标从未被添加（Windows `NotifyIconSettings` 注册表无该 exe 记录），dev 模式正常；0.7.1 打包版又出现任务栏图标退回通用图标，0.7.2 修好了 Windows 窗口图标。升级到新外壳版本前，必须先在本地 `nsh package` 产物上回归：托盘出现（含隐藏图标溢出区）、任务栏图标、关闭按钮行为、托盘菜单召回。
 
 **安装器与自动更新是两条独立通道**：zip/清单服务于应用内自动更新；`Mend-<version>-setup.exe` 只是给「想装成正式应用（开始菜单、已安装应用条目）」的用户一个额外下载选项，双击即可原地升级旧安装。安装器未做 Authenticode 签名，Windows SmartScreen 会提示「未知发布者」，属已知限制。
 
@@ -98,7 +98,7 @@ OTA 代码包运行时，版本卡如实分两行显示「外壳版本」与「�
 
 - 每次发布都要提高构建号；旧构建号的包会被拒绝（回滚保护）。
 - GitHub 上 draft 或 prerelease 的 Release 不会被应用更新器读取。
-- OTA 包受 `minRuntime` 限制：较旧运行时会拒绝需要新运行时的包。默认 `minRuntime` 为发布所用 nsh 版本；当前使用 0.5.0。
+- OTA 包受 `minRuntime` 限制：较旧运行时会拒绝需要新运行时的包。默认 `minRuntime` 为发布所用 nsh 版本；当前使用 0.7.2。
 - **OTA 只换代码包，不换外壳（含 Rust 原生层）**。`minRuntime` 比的是 nsh 运行时版本，不是应用构建号；`checkForPackage` 也只比构建号与 `minRuntime`，不检查外壳版本下限。因此凡是新增/改动了 `native/` 的能力（如 0.6.3 的开机自启），只发 OTA 包会让用户停在「新代码 + 旧外壳」的组合，新方法调用直接失败。客户端侧用 `shellOutdated()`（`runningPackage().build > shellInfo().build`）识别这种状态：检查更新时跳过 OTA 包改推整包，设置页版本卡提示需装完整包，依赖新原生方法的开关禁用。**发版含原生层变更时，务必确保整包可用**，不要指望 OTA 覆盖外壳。
 - 证书默认 365 天，到期前需重新 `nsh certify` 并更新 `NSH_RELEASE_CERT`。
 - 若发布密钥泄露，用 `nsh revoke` 签发吊销列表并重新发布。

@@ -1,25 +1,14 @@
-import { computed, effect, Scroll, signal, Text, token, View, windowSize } from 'nsh'
-import { Combobox, Dialog, Tab, Tabs, TextView } from 'nsh/base'
+import { effect, Scroll, signal, Text, View, windowSize } from 'nsh'
+import { Dialog, Tab, Tabs, TextView } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import { errorText } from '../lib/errors'
 import { categoryEmoji } from '../lib/category-icons'
-import {
-  categories,
-  confirm,
-  entryEditor,
-  presets,
-  saveEntry,
-  tagColorOf,
-  tags,
-  touchActivity,
-} from '../lib/state'
+import { categories, confirm, entryEditor, presets, saveEntry, savePreset } from '../lib/state'
 import type { EntryEditorState, EntryInput } from '../lib/types'
 import * as native from '../lib/native'
-import { Icon } from './Icon'
 import { GeneratorDialog } from './GeneratorDialog'
 import { PresetPicker } from './PresetPicker'
-import { TagPill } from './TagPill'
 import {
   ActionButton,
   Field,
@@ -45,7 +34,6 @@ function emptyForm(categoryId: string | null): EntryInput {
     phone: '',
     notes: '',
     favorite: false,
-    tags: [],
   }
 }
 
@@ -101,7 +89,6 @@ export function EntryEditor(props: { state: EntryEditorState }) {
         phone: entry.phone,
         notes: entry.notes,
         favorite: entry.favorite,
-        tags: entry.tags,
       }
       form.set(next)
       original.set(formKey(next))
@@ -114,14 +101,11 @@ export function EntryEditor(props: { state: EntryEditorState }) {
 
   const dirty = () => formKey(form()) !== original()
 
-  function toggleTag(tag: string) {
-    touchActivity()
-    form.update((current) => ({
-      ...current,
-      tags: current.tags.includes(tag)
-        ? current.tags.filter((item) => item !== tag)
-        : [...current.tags, tag],
-    }))
+  /** 把当前字段值直接存成该类型的预设值，省去再开预设页手动录入。 */
+  async function saveAsPreset(type: string, raw: string) {
+    const value = raw.trim()
+    if (!value) return
+    await savePreset({ fieldType: type, label: '', value }, null)
   }
 
   function requestClose() {
@@ -171,13 +155,6 @@ export function EntryEditor(props: { state: EntryEditorState }) {
     })),
   ]
 
-  /** 可选项：标签定义（按维护顺序）+ 条目上残留的未定义旧标签（兜底）。 */
-  const tagChoices = computed(() => {
-    const defined = tags().map((tag) => tag.name)
-    const extra = form().tags.filter((name) => !defined.includes(name))
-    return [...defined, ...extra]
-  })
-
   const body = (
     <View class="gap-3">
       <View class="flex-row items-start gap-3">
@@ -225,7 +202,19 @@ export function EntryEditor(props: { state: EntryEditorState }) {
 
           <View class="flex-row gap-3">
             <View class="flex-1">
-              <Field label={t('entry.username')}>
+              <Field
+                label={t('entry.username')}
+                action={
+                  <ActionButton
+                    variant="ghost"
+                    label={t('preset.saveCurrent')}
+                    class="h-6 px-1.5"
+                    testID="preset-add-username"
+                    disabled={!form().username.trim()}
+                    onPress={() => void saveAsPreset('username', form().username)}
+                  />
+                }
+              >
                 <TextField
                   value={form().username}
                   onChange={(value) => form.update((current) => ({ ...current, username: value }))}
@@ -234,16 +223,26 @@ export function EntryEditor(props: { state: EntryEditorState }) {
                 />
               </Field>
             </View>
-            <If when={presets().some((preset) => preset.fieldType === 'username')}>
-              <View class="w-40 self-end">
-                <PresetPicker type="username" onPick={(id) => applyPreset('username', id, form)} />
-              </View>
-            </If>
+            <View class="w-44 shrink-0 self-end">
+              <PresetPicker type="username" onPick={(id) => applyPreset('username', id, form)} />
+            </View>
           </View>
 
           <View class="flex-row gap-3">
             <View class="flex-1">
-              <Field label={t('entry.password')}>
+              <Field
+                label={t('entry.password')}
+                action={
+                  <ActionButton
+                    variant="ghost"
+                    label={t('preset.saveCurrent')}
+                    class="h-6 px-1.5"
+                    testID="preset-add-password"
+                    disabled={!form().password.trim()}
+                    onPress={() => void saveAsPreset('password', form().password)}
+                  />
+                }
+              >
                 <View class="flex-row items-center gap-1.5">
                   <PasswordField
                     value={form().password}
@@ -263,16 +262,26 @@ export function EntryEditor(props: { state: EntryEditorState }) {
                 </View>
               </Field>
             </View>
-            <If when={presets().some((preset) => preset.fieldType === 'password')}>
-              <View class="w-40 self-end">
-                <PresetPicker type="password" onPick={(id) => applyPreset('password', id, form)} />
-              </View>
-            </If>
+            <View class="w-44 shrink-0 self-end">
+              <PresetPicker type="password" onPick={(id) => applyPreset('password', id, form)} />
+            </View>
           </View>
 
           <View class="flex-row gap-3">
             <View class="flex-1">
-              <Field label={t('entry.email')}>
+              <Field
+                label={t('entry.email')}
+                action={
+                  <ActionButton
+                    variant="ghost"
+                    label={t('preset.saveCurrent')}
+                    class="h-6 px-1.5"
+                    testID="preset-add-email"
+                    disabled={!form().email.trim()}
+                    onPress={() => void saveAsPreset('email', form().email)}
+                  />
+                }
+              >
                 <TextField
                   value={form().email}
                   onChange={(value) => form.update((current) => ({ ...current, email: value }))}
@@ -281,16 +290,26 @@ export function EntryEditor(props: { state: EntryEditorState }) {
                 />
               </Field>
             </View>
-            <If when={presets().some((preset) => preset.fieldType === 'email')}>
-              <View class="w-40 self-end">
-                <PresetPicker type="email" onPick={(id) => applyPreset('email', id, form)} />
-              </View>
-            </If>
+            <View class="w-44 shrink-0 self-end">
+              <PresetPicker type="email" onPick={(id) => applyPreset('email', id, form)} />
+            </View>
           </View>
 
           <View class="flex-row gap-3">
             <View class="flex-1">
-              <Field label={t('entry.phone')}>
+              <Field
+                label={t('entry.phone')}
+                action={
+                  <ActionButton
+                    variant="ghost"
+                    label={t('preset.saveCurrent')}
+                    class="h-6 px-1.5"
+                    testID="preset-add-phone"
+                    disabled={!form().phone.trim()}
+                    onPress={() => void saveAsPreset('phone', form().phone)}
+                  />
+                }
+              >
                 <TextField
                   value={form().phone}
                   onChange={(value) => form.update((current) => ({ ...current, phone: value }))}
@@ -299,11 +318,9 @@ export function EntryEditor(props: { state: EntryEditorState }) {
                 />
               </Field>
             </View>
-            <If when={presets().some((preset) => preset.fieldType === 'phone')}>
-              <View class="w-40 self-end">
-                <PresetPicker type="phone" onPick={(id) => applyPreset('phone', id, form)} />
-              </View>
-            </If>
+            <View class="w-44 shrink-0 self-end">
+              <PresetPicker type="phone" onPick={(id) => applyPreset('phone', id, form)} />
+            </View>
           </View>
 
           <Field label={t('entry.url')}>
@@ -385,75 +402,6 @@ export function EntryEditor(props: { state: EntryEditorState }) {
             checked={form().favorite}
             onChange={(checked) => form.update((current) => ({ ...current, favorite: checked }))}
           />
-
-          {/* 标签多选：nsh 0.5.1 的 Combobox 弹层已能在 Dialog 内正常浮出，
-              取代旧的「已选胶囊 + 下方菜单」两段式布局。已选标签作为胶囊放进
-              prefix，输入框负责搜索，整行都是触发器；仍只能从维护好的标签里选。 */}
-          <Field
-            label={t('entry.tags')}
-            hint={tags().length > 0 ? t('entry.tagsSelectHint') : t('tag.noneHint')}
-          >
-            <Combobox
-              items={tagChoices().map((name) => ({ value: name, title: name }))}
-              multiple
-              value={form().tags}
-              onChange={({ value }) => {
-                touchActivity()
-                form.update((current) => ({ ...current, tags: value }))
-              }}
-              disabled={tags().length === 0}
-              placeholder={form().tags.length > 0 ? '' : t('entry.chooseTags')}
-              accessibilityLabel={t('entry.chooseTags')}
-              testID="entry-tags-combobox"
-              inputTestID="entry-tags-input"
-              class={
-                'min-h-9 w-full flex-row items-center gap-1.5 rounded-md border border-input ' +
-                'bg-background px-2.5 py-1'
-              }
-              inputClass="min-w-8 flex-1 border-0 bg-transparent px-0 py-0.5 text-xs text-foreground placeholder:text-muted-foreground"
-              inputStyle={{ fontSize: 12 }}
-              prefix={
-                form().tags.length > 0 ? (
-                  <View class="max-w-[75%] flex-row flex-wrap items-center gap-1">
-                    {form().tags.map((name) => (
-                      <TagPill
-                        label={name}
-                        color={tagColorOf(name)}
-                        accessibilityLabel={name}
-                        class="ring-1 ring-border"
-                        onPress={() => toggleTag(name)}
-                      />
-                    ))}
-                  </View>
-                ) : undefined
-              }
-              cleanable
-              clearButton={<Icon name="close" size={12} color={token('muted-foreground')} />}
-              clearButtonAccessibilityLabel={t('entry.clearTags')}
-              clearButtonClass="h-4 w-4 items-center justify-center rounded hover:bg-accent"
-              triggerButton={
-                <View class="h-4 w-4 items-center justify-center">
-                  <Icon name="chevron-down" size={12} color={token('muted-foreground')} />
-                </View>
-              }
-              popupClass="rounded-md border border-border bg-popover p-1 shadow-lg"
-              backdropClass={MODAL_BACKDROP_CLASS}
-              itemClass="group h-8 flex-row items-center rounded px-2 text-popover-foreground focus:bg-accent selected:bg-accent disabled:opacity-50"
-              renderItem={(item) => (
-                <View class="flex-row items-center gap-2">
-                  <View class="w-3 items-center justify-center opacity-0 group-selected:opacity-100">
-                    <Icon name="check" size={11} color={token('primary')} />
-                  </View>
-                  <Text class="text-xs text-popover-foreground">{item.title}</Text>
-                </View>
-              )}
-              empty={
-                <View class="px-2 py-2">
-                  <Text class="text-xs text-muted-foreground">{t('entry.noTagMatches')}</Text>
-                </View>
-              }
-            />
-          </Field>
 
           <If when={error()}>
             <View class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2">

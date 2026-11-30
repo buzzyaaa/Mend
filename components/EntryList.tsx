@@ -1,10 +1,9 @@
-import { platform, Text, token, View, windowSize } from 'nsh'
+import { Text, token, View } from 'nsh'
 import { Input, Switch } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import {
   clearSelection,
-  clearTagFilters,
   copySelectedEntries,
   currentCategoryId,
   entryEditor,
@@ -13,7 +12,6 @@ import {
   isTrashView,
   keyword,
   pasteImportOpen,
-  presetsOpen,
   requestDeleteSelected,
   selectedIds,
   setKeyword,
@@ -22,8 +20,6 @@ import {
   setViewMode,
   showPasswords,
   sortBy,
-  tagFilters,
-  tagsOpen,
   viewMode,
   visibleEntries,
 } from '../lib/state'
@@ -32,8 +28,7 @@ import { ColumnConfigMenu } from './ColumnConfigMenu'
 import { EntryCardList } from './EntryCardList'
 import { EntryDataTable } from './EntryDataTable'
 import { Icon } from './Icon'
-import { TagFilterMenu } from './TagFilterMenu'
-import { ActionButton, Chip, EmptyState, IconButton, SelectField } from './ui'
+import { ActionButton, EmptyState, IconButton, SelectField } from './ui'
 
 const SORT_OPTIONS: { value: SortMode; titleKey: string }[] = [
   { value: 'updated', titleKey: 'entry.sortUpdated' },
@@ -41,12 +36,6 @@ const SORT_OPTIONS: { value: SortMode; titleKey: string }[] = [
   { value: 'favorite', titleKey: 'entry.sortFavorite' },
   { value: 'manual', titleKey: 'entry.sortManual' },
 ]
-
-/** 与 MainScreen 的 compact 判定同口径：窄屏隐藏工具栏里的「预设值/标签」
- *  文字入口，改由 AppHeader 提供，避免 390 宽时整行溢出。 */
-function compactToolbar(): boolean {
-  return platform.idiom === 'phone' || platform.idiom === 'pad' || windowSize().width < 900
-}
 
 function ColumnHeader() {
   return (
@@ -112,9 +101,8 @@ function ColumnHeader() {
         />
       </View>
 
-      {/* 第二行：标签筛选（多选）/ 排序 / 显示列 / 显示密码 / 预设 / 标签 / 刷新 */}
+      {/* 第二行：排序 / 显示密码 / 显示列 */}
       <View class="flex-row items-center gap-2 px-4 py-2.5">
-        <TagFilterMenu />
         <If when={!isTrashView() && !isArchiveView()}>
           <SelectField
             items={SORT_OPTIONS.map((option) => ({
@@ -129,9 +117,6 @@ function ColumnHeader() {
           />
         </If>
         <View class="flex-1" />
-        <If when={viewMode() === 'list'}>
-          <ColumnConfigMenu />
-        </If>
         <View
           class="cursor-pointer flex-row items-center gap-2"
           onPress={() => setShowPasswords(!showPasswords())}
@@ -145,23 +130,8 @@ function ColumnHeader() {
             thumbClass="h-4 w-4 rounded-full bg-background checked:translate-x-4"
           />
         </View>
-        {/* 预设值 / 标签入口只在宽屏工具栏展示图标+文字；窄屏由 AppHeader
-            提供。粘贴导入在第一行「新增条目」旁，不占这行的空间。 */}
-        <If when={!compactToolbar()}>
-          <ActionButton
-            icon="clipboard-list"
-            label={t('nav.presets')}
-            variant="ghost"
-            class="h-7 px-2"
-            onPress={() => presetsOpen.set(true)}
-          />
-          <ActionButton
-            icon="tag"
-            label={t('nav.tags')}
-            variant="ghost"
-            class="h-7 px-2"
-            onPress={() => tagsOpen.set(true)}
-          />
+        <If when={viewMode() === 'list'}>
+          <ColumnConfigMenu />
         </If>
       </View>
     </>
@@ -171,7 +141,7 @@ function ColumnHeader() {
 export function EntryList() {
   const count = () => visibleEntries().length
   const selectedCount = () => selectedIds().size
-  const filtering = () => keyword().trim().length > 0 || tagFilters().length > 0
+  const filtering = () => keyword().trim().length > 0
 
   const empty = (
     <EmptyState
@@ -191,10 +161,7 @@ export function EntryList() {
           <ActionButton
             label={t('entry.clearFilters')}
             variant="secondary"
-            onPress={() => {
-              setKeyword('')
-              clearTagFilters()
-            }}
+            onPress={() => setKeyword('')}
           />
         ) : !isTrashView() && !isArchiveView() ? (
           <ActionButton
@@ -211,13 +178,6 @@ export function EntryList() {
   return (
     <View class="flex-1 min-h-0">
       <ColumnHeader />
-
-      <If when={tagFilters().length > 0}>
-        <View class="mx-4 mb-1 flex-row items-center gap-2">
-          <Text class="text-xs text-muted-foreground">{t('entry.tagFilterHint')}</Text>
-          <Chip label={t('entry.clearFilters')} onPress={() => clearTagFilters()} />
-        </View>
-      </If>
 
       <If when={viewMode() === 'list'}>
         <EntryDataTable empty={empty} />

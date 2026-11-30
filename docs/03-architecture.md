@@ -107,7 +107,7 @@ Mend/
 | `category_delete` | `{ id }` | — | 删除时条目移入"未分类"（已实现） |
 | `entry_list` | `{ categoryId?, keyword? }` | `Vec<EntryView>` | 解锁态返回解密后的展示模型；**默认过滤 `archived = 0`**，归档条目走 `entry_archive_list`（已实现） |
 | `entry_get` | `{ id }` | `EntryView` | 单条详情（已实现；**预留**，前端暂未调用，列表走 `entry_list`） |
-| `entry_create` | `{ input: EntryInput }` | `EntryView` | 敏感字段后端加密后落库；`EntryInput`/`EntryView` 含 `tags: string[]`（已实现） |
+| `entry_create` | `{ input: EntryInput }` | `EntryView` | 敏感字段后端加密后落库；标签字段已从 DTO 移除，core 的历史列写入空数组以兼容旧库 |
 | `entry_update` | `{ id, input: EntryInput }` | `EntryView` | 已实现 |
 | `entry_delete` | `{ id }` | — | 软删除：写 `deleted_at` 进回收站；`archived = 1` 的条目被拒绝删除（已实现） |
 | `entry_archive_list` | — | `Vec<EntryView>` | 归档列表：只返回 `archived = 1 AND deleted_at IS NULL` 的条目（解密返回，含 `archived: true`，已实现） |

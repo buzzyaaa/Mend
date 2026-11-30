@@ -25,8 +25,6 @@ import {
   type Preset,
   type PresetInput,
   type SortMode,
-  type Tag,
-  type TagInput,
   type ToastItem,
   type ToastKind,
   type VaultStatus,
@@ -53,17 +51,13 @@ export const authBusy = signal(false)
 export const categories = signal<Category[]>([])
 export const entries = signal<EntrySummary[]>([])
 export const presets = signal<Preset[]>([])
-/** 标签定义（名称 + 颜色）。条目只存标签名，颜色统一从这里查。 */
-export const tags = signal<Tag[]>([])
 
 export const bucket = signal<string>('all')
 export const keyword = signal('')
-/** 标签筛选：空数组 = 不限；多个标签按 OR 语义（命中任一即显示）。 */
-export const tagFilters = signal<string[]>([])
 export const sortBy = signal<SortMode>('updated')
 
-/** 解锁后的主页面：左侧图标栏在密码列表与设置页之间切换。 */
-export const activePage = signal<'entries' | 'settings'>('entries')
+/** 解锁后的主页面：左侧图标栏在密码列表、预设值与设置页之间切换。 */
+export const activePage = signal<'entries' | 'presets' | 'settings'>('entries')
 /** 列表直接展示的敏感字段。只在解锁期间驻留内存，锁定即清空。
  *  只解密「已加载窗口」内的条目：滚动到底部时再增量解密下一批，
  *  避免上万条一次性解密把引擎线程卡住。 */
@@ -95,9 +89,6 @@ export const typeFilter = signal<string | null>(null)
 export const toasts = signal<ToastItem[]>([])
 export const confirm = signal<ConfirmState | null>(null)
 export const entryEditor = signal<EntryEditorState | null>(null)
-export const presetsOpen = signal(false)
-/** 标签维护弹窗（右上角入口）。 */
-export const tagsOpen = signal(false)
 /** 本地粘贴导入弹窗：粘贴文本 → 本地解析 → 预览 → 加密入库，不接触任何外部服务。 */
 export const pasteImportOpen = signal(false)
 export const categoryEditor = signal<{ id: string | null } | null>(null)
@@ -117,8 +108,6 @@ export const deviceUnlockOn = signal(false)
  *  否则同一句提示会出现两次（一份被遮罩压暗、一份清晰）。 */
 export const modalOpen = computed<boolean>(
   () =>
-    presetsOpen() ||
-    tagsOpen() ||
     pasteImportOpen() ||
     confirm() !== null ||
     entryEditor() !== null ||
@@ -361,14 +350,10 @@ async function applyVaultFile(path: string | null): Promise<void> {
     selectedIds.set(new Set())
     hiddenPasswords.set(new Set())
     typeFilter.set(null)
-    tagFilters.set([])
     categories.set([])
     presets.set([])
-    tags.set([])
     activePage.set('entries')
     // 弹窗是独立原生窗口层，不会随主界面重建而消失，这里显式关掉。
-    presetsOpen.set(false)
-    tagsOpen.set(false)
     pasteImportOpen.set(false)
     entryEditor.set(null)
     categoryEditor.set(null)
@@ -465,17 +450,13 @@ function clearSensitiveState(): void {
   typeFilter.set(null)
   viewMode.set('list')
   presets.set([])
-  tags.set([])
   activePage.set('entries')
   entryEditor.set(null)
-  presetsOpen.set(false)
-  tagsOpen.set(false)
   pasteImportOpen.set(false)
   categoryEditor.set(null)
   categoriesSheetOpen.set(false)
   confirm.set(null)
   keyword.set('')
-  tagFilters.set([])
 }
 
 async function handleLocked(): Promise<void> {
@@ -500,14 +481,12 @@ export async function lockVault(auto = false): Promise<void> {
 
 export async function loadAll(): Promise<void> {
   try {
-    const [categoryList, presetList, tagList] = await Promise.all([
+    const [categoryList, presetList] = await Promise.all([
       native.listCategories(),
       native.listPresets(),
-      native.listTags(),
     ])
     categories.set(categoryList)
     presets.set(presetList)
-    tags.set(tagList)
     await refreshEntries()
   } catch (error) {
     showError(error)
@@ -525,14 +504,6 @@ export async function refreshCategories(): Promise<void> {
 async function refreshPresets(): Promise<void> {
   try {
     presets.set(await native.listPresets())
-  } catch (error) {
-    showError(error)
-  }
-}
-
-async function refreshTags(): Promise<void> {
-  try {
-    tags.set(await native.listTags())
   } catch (error) {
     showError(error)
   }
@@ -590,8 +561,6 @@ export function refreshEntries(): void {
     bucket: isBuiltinBucket(current) ? current : 'category',
     categoryId: isBuiltinBucket(current) ? null : current,
     keyword: keyword().trim() || null,
-    // 标签筛选改到 visibleEntries() 做客户端 OR 过滤，不给原生层传单个 tag。
-    tag: null,
   }
   try {
     entries.set(native.listEntries(filter))
@@ -647,11 +616,7 @@ export const bucketTitle = computed<string>(() => {
 export function visibleEntries(): EntrySummary[] {
   const all = sortEntries(entries(), sortBy(), categories(), bucket())
   const type = typeFilter()
-  const byType = type ? all.filter((entry) => entry.categoryId === type) : all
-  const tags = tagFilters()
-  if (tags.length === 0) return byType
-  // 多选标签：命中其中任一即显示（OR）。
-  return byType.filter((entry) => entry.tags.some((t) => tags.includes(t)))
+  return type ? all.filter((entry) => entry.categoryId === type) : all
 }
 
 /** 当前真正交给列表渲染的子集：随滚动逐步扩大，避免一次性挂载全部行。 */
@@ -674,7 +639,6 @@ export const canManualReorder = computed(
 
 export function selectBucket(next: string): void {
   bucket.set(next)
-  tagFilters.set([])
   sortBy.set(
     isBuiltinBucket(next) && (next === 'archive' || next === 'trash') ? 'updated' : sortBy(),
   )
@@ -692,23 +656,6 @@ export function setKeyword(value: string): void {
     searchTimer = null
     void refreshEntries()
   }, 120)
-}
-
-/** 传字符串 = toggle 该标签（已在则移除，不在则加入）；传 null = 清空全部。 */
-export function setTagFilter(tag: string | null): void {
-  if (tag === null) {
-    tagFilters.set([])
-  } else {
-    tagFilters.update((list) =>
-      list.includes(tag) ? list.filter((item) => item !== tag) : [...list, tag],
-    )
-  }
-  touchActivity()
-  void refreshEntries()
-}
-
-export function clearTagFilters(): void {
-  setTagFilter(null)
 }
 
 export function setSortMode(mode: SortMode): void {
@@ -895,7 +842,7 @@ export async function saveEntry(input: EntryInput, id: string | null): Promise<E
   return view
 }
 
-/** 完整条目转成 EntryInput；行内编辑（备注、标签）只覆盖改动的字段，其余原样写回。 */
+/** 完整条目转成 EntryInput；行内编辑（备注）只覆盖改动的字段，其余原样写回。 */
 function entryInputOf(view: EntryView, override: Partial<EntryInput> = {}): EntryInput {
   return {
     categoryId: view.categoryId,
@@ -907,7 +854,6 @@ function entryInputOf(view: EntryView, override: Partial<EntryInput> = {}): Entr
     phone: view.phone,
     notes: view.notes,
     favorite: view.favorite,
-    tags: view.tags,
     ...override,
   }
 }
@@ -920,26 +866,6 @@ export function saveEntryNotes(id: string, notes: string): void {
     native.updateEntry(id, entryInputOf(view, { notes }))
     entryNotes.update((prev) => ({ ...prev, [id]: notes }))
     toast(t('entry.notesSaved'))
-    touchActivity()
-  } catch (error) {
-    showError(error)
-  }
-}
-
-/** 行内勾选/取消一个标签：不打开编辑弹窗，直接写回并更新列表里的标签胶囊。 */
-export function toggleEntryTag(id: string, tag: string): void {
-  try {
-    const view = native.getEntry(id)
-    const tags = view.tags.includes(tag)
-      ? view.tags.filter((item) => item !== tag)
-      : [...view.tags, tag]
-    const saved = native.updateEntry(id, entryInputOf(view, { tags }))
-    entries.update((list) =>
-      list.map((item) =>
-        item.id === id ? { ...item, tags: saved.tags, updatedAt: saved.updatedAt } : item,
-      ),
-    )
-    toast(t('toast.saved'))
     touchActivity()
   } catch (error) {
     showError(error)
@@ -1098,46 +1024,6 @@ export async function movePreset(preset: Preset, delta: number): Promise<void> {
     preset.fieldType,
     next.map((item) => item.id),
   )
-}
-
-// ---------------------------------------------------------------------------
-// Tags
-// ---------------------------------------------------------------------------
-
-/** 标签名对应的定义颜色；未定义的旧标签返回 null，胶囊按文字 hash 兜底配色。 */
-export function tagColorOf(name: string): string | null {
-  return tags().find((tag) => tag.name === name)?.color ?? null
-}
-
-/** 新建 / 编辑标签定义。改名时后端会改写所有条目上的标签名，
- *  这里同步迁移已生效的标签筛选并刷新列表与详情。 */
-export async function saveTag(input: TagInput, id: string | null): Promise<Tag | null> {
-  try {
-    const previous = id ? (tags().find((tag) => tag.id === id)?.name ?? null) : null
-    const tag = id ? await native.updateTag(id, input) : await native.createTag(input)
-    toast(t('toast.saved'))
-    await refreshTags()
-    if (previous !== null && previous !== tag.name) {
-      tagFilters.update((list) => list.map((item) => (item === previous ? tag.name : item)))
-      await refreshEntries()
-    }
-    return tag
-  } catch (error) {
-    showError(error)
-    return null
-  }
-}
-
-/** 删除标签定义：后端会同时从所有条目上摘掉它，筛选条件也要清掉这一项。 */
-export async function removeTag(id: string): Promise<void> {
-  const removed = tags().find((tag) => tag.id === id)?.name ?? null
-  const ok = await runAction(() => native.deleteTag(id), t('toast.deleted'))
-  if (ok === null) return
-  if (removed !== null) {
-    tagFilters.update((list) => list.filter((item) => item !== removed))
-  }
-  await refreshTags()
-  await refreshEntries()
 }
 
 // ---------------------------------------------------------------------------

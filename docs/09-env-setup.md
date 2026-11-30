@@ -42,7 +42,68 @@ Cargo 构建脚本的临时目录由仓库根 `.cargo/config.toml` 的 `[env]` �
 . .\scripts\dev-env.ps1
 ```
 
-脚本把官方安装的 nsh（`%LOCALAPPDATA%\nsh\bin`，优先）、`.cargo\bin`、MSYS2 `mingw64\bin`、git、gh 加入当前会话 PATH，并清掉可能残留的仓库内 `.tools\nsh\bin` 条目；若调用方未显式指定 `CARGO_HOME`，则把它指向仓库内 `.tools\cargo-home`，复用已缓存的 crate 与该目录下的镜像 `config.toml`。`.vscode/tasks.json` 的 nsh/cargo 任务也会在 `options.env` 里显式设置同一个 `CARGO_HOME`。
+脚本把官方安装的 nsh（`%LOCALAPPDATA%\nsh\bin`，优先）、`.cargo\bin`、MSYS2 `mingw64\bin`、git、gh 加入当前会话 PATH，并清掉可能残留的仓库内 `.tools\nsh\bin` 条目；若调用方未显式指定 `CARGO_HOME`，则把它指向仓库内 `.tools\cargo-home`，复用已缓存的 crate 与该目录下的镜像 `config.toml`。同时把 `CARGO_TARGET_DIR` 指到 `%LOCALAPPDATA%\nsh\mend-target`（见 §2.3）。`.vscode/tasks.json` 的 nsh/cargo 任务也会在 `options.env` 里显式设置同一组变量。
+
+### 2.3 target 缓存外置（重新拉代码不丢缓存）
+
+Cargo 的构建产物默认写在各工作区的 `target/` 目录里：仓库里的 `target/`（nsh `.nsh/rust` 宿主，可达几十 GB）、`native/target/`、`core/target/` 三套互不复用，且重新拉代码 / 清理仓库就会全丢。本项目通过 `CARGO_TARGET_DIR` 把**所有 cargo 构建统一重定向**到：
+
+```text
+%LOCALAPPDATA%\nsh\mend-target
+```
+
+选这个目录的原因：① 已在 Windows Defender 排除项里（§2.5），不受实时扫描拖累；② 在 C 盘 NVMe 上，比仓库所在的机械/QLC 盘更快；③ 在仓库外，重新克隆、清理仓库都不影响缓存；④ nsh 的 `.nsh/rust`、`native`、`core` 三个工作区共用它，相同依赖（同版本同 feature）只编译一份。
+
+注入位置：
+
+- `scripts/dev-env.ps1`：dot-source 后当前会话所有 cargo/nsh 命令生效（调用方已显式设置 `CARGO_TARGET_DIR` 时不覆盖）；
+- `.vscode/tasks.json`：`options.env` 预设同一路径，VS Code 任务与终端一致；
+- `.vscode/settings.json`：rust-analyzer 注入**独立的** `%LOCALAPPDATA%\nsh\mend-target-analyzer`（本机专属绝对路径，换机器时改这一处或删除该文件）。
+
+> **rust-analyzer 必须与命令行构建分目录**：RA 会把 proc-macro 编译出的 `.dll` 加载进自身进程，命令行 cargo 链接同一路径的 `.dll` 时报 `Permission denied`（2026-11-30 实测；这也是历史上仓库内 `.dll Permission denied` 反复出现的根因之一）。代价是 RA 与命令行各存一份 proc-macro 产物，可接受。
+
+注意：切换缓存位置后**首次构建是全量重编**（缓存冷启动，一次性的）；之后升级 nsh、删仓库、重拉代码都直接复用。仓库里旧的 `target/`、`native/target/`、`core/target/` 在切换后即可删除。缓存目录本身若想手动清理：关掉 VS Code（rust-analyzer 进程持有 proc-macro `.dll`）后整目录删除即可，下次构建自动重建。
+
+### 2.4 编译加速：sccache（可选，默认关闭）
+
+项目有三套独立的 Cargo target 目录（`.nsh/rust` 宿主 → 根 `target/`、native、core），同一批依赖默认会编译 2～3 遍。sccache 理论上能让这些目录共享同一份 rustc 产物缓存，但 **2026-11-30 在本机实测失败**：
+
+1. cargo 隐式启动 sccache 服务端时，客户端连不上服务端，编译挂死（进程 CPU 为 0、无 rustc 子进程）；
+2. 手动 `sccache --start-server` 后请求能到达，但服务端写 dep-info（`.d` 文件）全部报 `拒绝访问 (os error 5)`——同样路径不经 sccache 可正常写。
+
+怀疑与 Defender 排除目录下的命名管道 IPC / 服务端文件写入权限有关，GNU 工具链下未再深查。因此 **wrapper 默认不启用**：`dev-env.ps1` 只在显式设置 `MEND_USE_SCCACHE=1` 且存在 sccache 时才设 `RUSTC_WRAPPER`；装了但未显式开启时只把 `.tools\cargo-home\bin` 加入 PATH 备用。
+
+仓库已把预编译二进制放在 `.tools\cargo-home\bin\sccache.exe`（v0.20.1，来自 mozilla/sccache GitHub Release，SHA-256 已校验）。若日后想再试：
+
+```powershell
+$asset = 'sccache-v0.20.1-x86_64-pc-windows-msvc.zip'
+irm "https://github.com/mozilla/sccache/releases/download/v0.20.1/$asset" -OutFile "$env:TEMP\$asset"
+irm "https://github.com/mozilla/sccache/releases/download/v0.20.1/$asset.sha256" -OutFile "$env:TEMP\$asset.sha256"
+# 校验后把 zip 内 sccache.exe 放到 <repo>\.tools\cargo-home\bin\sccache.exe
+```
+
+> 不建议用 `cargo install sccache` 现编：本机上它会被构建脚本的 `Permission denied`（os error 5）反复打断，见 §2.5。
+
+```powershell
+$env:MEND_USE_SCCACHE = '1'
+. .\scripts\dev-env.ps1
+sccache --start-server    # 先手动拉起服务端，避免 cargo 隐式启动时挂死
+nsh dev .
+sccache --show-stats      # 查看命中率；出现挂死/写入被拒立即停用
+```
+
+### 2.5 Windows Defender 排除项（主要加速手段，已完成）
+
+Windows 安全中心的实时扫描会锁住 `target/` 里的构建产物，导致构建脚本的 `.dll` 偶发 `Permission denied`（os error 5），并让增量缓存频繁失效、被迫近乎全量重编。把仓库目录加入排除项可同时解决「编译慢」和「诡异的锁错误」（需要管理员权限）：
+
+1. `Win + I` → 「隐私和安全性」→「Windows 安全中心」（或开始菜单搜「Windows 安全中心」）。
+2. 点「病毒和威胁防护」→ 页面下方「病毒和威胁防护设置」里的「管理设置」。
+3. 滚到最底部，「排除项」→「添加或删除排除项」→ UAC 点「是」。
+4. 「添加排除项」→「文件夹」→ 选 `F:\develop\Mend`，确认。
+5. 同样方式再加 `%LOCALAPPDATA%\nsh`（nsh 的 dev session 与运行时目录）。
+6. 若入口是灰的或整块看不到：按 `Win + R` 输 `windowsdefender://exclusions` 直接跳转；仍不行则是第三方杀软接管了 Defender（界面会显示「由其他应用管理」），需在那个杀软的白名单里加同样两个路径。
+
+加完立即生效，无需重启；之后若之前因锁错误把 `target/debug/build` 重命名成 `.stale-*`，可删除这些旧目录回收磁盘。
 
 常用命令：
 

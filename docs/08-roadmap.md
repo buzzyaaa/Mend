@@ -95,7 +95,7 @@
 - [x] 弱密码与重复密码提示：`src/lib/security.ts` 计算（少于 8 位或字符种类单一 = 弱；同一密码被多条共用 = 重复），列表卡片显示"弱/重"标记。
 - [x] 排序（最近更新 / 名称 / 星标优先 / 手动排序并落库）与星标标记。
 - [x] 备注全文检索：调用 `entry_list` 拉全量后在内存里按标题/账号/邮箱/手机/网址/备注匹配。
-- [x] 标签（多标签，2026-11-11）：迁移 v2 新增 `entries.tags`（JSON 明文列）；表单逗号分隔输入，列表展开区以 chip 展示。
+- [x] 标签（多标签，2026-11-11）：迁移 v2 新增 `entries.tags`（JSON 明文列）；表单逗号分隔输入，列表展开区以 chip 展示。（历史记录：2026-11-30 标签功能已整体移除，旧库列仅保留兼容。）
   - ⚠️ 回归（2026-11-12）：列表改 `NDataTable` 时丢失了 chip 的点击过滤（`store.toggleTagFilter` 已无调用方），待修复；见下方"待办补记"。
 - [x] 修改主密码（2026-11-11）：`vault_change_password`；core 校验旧密码后用新 salt/KEK 重包裹同一 DEK，事务更新 `meta`，历史密文无需重加密。
 - [x] ESLint + Prettier（2026-11-11）：flat config（eslint-plugin-vue + typescript-eslint），脚本 `npm run lint` / `npm run format`。

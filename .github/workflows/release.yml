@@ -22,11 +22,12 @@ permissions:
 env:
   APP_VERSION: ${{ inputs.version || github.ref_name }}
   BUILD: ${{ github.run_number }}
-  # 锁定与本地开发、.nsh/types、docs 一致的外壳版本（当前 v0.7.1）。
+  # 锁定与本地开发、.nsh/types、docs 一致的外壳版本（当前 v0.7.2）。
   # install.ps1/install.sh 都读 NSH_VERSION。0.7.0 打包版曾有 Tray.set 失效
-  # （托盘图标从未被 Shell_NotifyIconW 添加，dev 模式正常）；升外壳版本时
-  # 必须在打包产物上回归托盘出现、关闭按钮与托盘菜单召回。
-  NSH_VERSION: v0.7.1
+  # （托盘图标从未被 Shell_NotifyIconW 添加），0.7.1 打包版任务栏图标退回通用
+  # 图标；0.7.2 修复了 Windows 窗口图标。升外壳版本时仍必须在打包产物上回归
+  # 托盘出现、关闭按钮与托盘菜单召回。
+  NSH_VERSION: v0.7.2
 
 jobs:
   package:

@@ -23,8 +23,6 @@ import {
   purgeEntry,
   restoreEntry,
   selectedIds,
-  setTagFilter,
-  tagColorOf,
   toggleFavorite,
   togglePasswordFor,
   toggleSelected,
@@ -33,11 +31,8 @@ import {
 import type { Category, EntrySummary } from '../lib/types'
 import { EntryIcon } from './EntryIcon'
 import { Icon } from './Icon'
-import { TagPill } from './TagPill'
 import { fullTextTip, IconButton } from './ui'
 
-/** 列表单元格一行最多放几个标签胶囊，多余的折叠为 `+N`（单行高度固定）。 */
-export const LIST_TAG_LIMIT = 2
 /** 备注在列表里显示的简写字数（Markdown 会被压成纯文本一行）。 */
 export const NOTES_PREVIEW_CHARS = 28
 /** 两行字段格低于这个列宽就不再显示「账号：」前缀，把宽度让给值本身。 */
@@ -87,16 +82,15 @@ export function SelectAllCheckbox(props: { onChange: () => void }) {
   )
 }
 
-/** 标题 + 标签共用一格：有标题时两行一起垂直居中，没标题时只剩标签也居中。
- *  entry 传 accessor 而不是快照，DataTable 的单元格会被回收给别的行。
- *  点击范围只给图标和标题（打开网址）；标签改成筛选，右键菜单在 EntryDataTable 上。 */
+/** 标题列：站点图标 + 标题，整格默认垂直居中。
+ *  标题最多两行，超出省略号，全文在 tooltip 里可读。
+ *  entry 传 accessor 而不是快照，DataTable 的单元格会被回收给别的行。 */
 export function EntryTitleCell(props: {
   entry: () => EntrySummary
   category?: () => Category | undefined
   card?: boolean
 }) {
   const link = () => (props.entry().url?.trim() ? normalizeUrl(props.entry().url ?? '') : null)
-  const limit = () => (props.card ? 4 : LIST_TAG_LIMIT)
   const openLink = () => void openExternal(props.entry().url ?? '')
   const pressable = () => (link() ? 'cursor-pointer' : '')
 
@@ -113,62 +107,22 @@ export function EntryTitleCell(props: {
           category={props.category?.() ?? categoryOf(props.entry())}
         />
       </View>
-      <View class="min-w-0 flex-1 flex-col justify-center gap-0.5">
-        <If when={Boolean(props.entry().title)}>
-          <View
-            class={'min-w-0 self-start ' + pressable()}
-            role={link() ? 'button' : undefined}
-            onPress={link() ? openLink : undefined}
-            accessibilityLabel={link() ? t('entry.openInBrowser') : undefined}
-          >
-            <Text
-              class={
-                'text-xs font-medium ' +
-                (link() ? 'text-primary hover:underline' : 'text-foreground')
-              }
-              style={{ numberOfLines: 1 }}
-              tooltip={fullTextTip(props.entry().title)}
-            >
-              {props.entry().title}
-            </Text>
-          </View>
-        </If>
+      <View class="min-w-0 flex-1 flex-col justify-center">
         <View
-          class="min-w-0 flex-row items-center gap-1 overflow-hidden"
-          tooltip={
-            props.entry().tags.length > 0 ? fullTextTip(props.entry().tags.join(', ')) : undefined
-          }
+          class={'min-w-0 ' + pressable()}
+          role={link() ? 'button' : undefined}
+          onPress={link() ? openLink : undefined}
+          accessibilityLabel={link() ? t('entry.openInBrowser') : undefined}
         >
-          {props.entry().tags.length > 0 ? (
-            <>
-              {props
-                .entry()
-                .tags.slice(0, limit())
-                .map((tag) => (
-                  <TagPill
-                    label={tag}
-                    color={tagColorOf(tag)}
-                    class="cursor-pointer"
-                    onPress={() => setTagFilter(tag)}
-                    accessibilityLabel={`${t('entry.tagFilter')}: ${tag}`}
-                  />
-                ))}
-              <If when={props.entry().tags.length > limit()}>
-                <View class="shrink-0 rounded-full bg-muted px-1.5 py-0.5">
-                  <Text
-                    class="text-[10px] font-medium text-muted-foreground"
-                    style={{ numberOfLines: 1 }}
-                  >
-                    {`+${props.entry().tags.length - limit()}`}
-                  </Text>
-                </View>
-              </If>
-            </>
-          ) : (
-            <Text class="text-[10px] text-muted-foreground" style={{ numberOfLines: 1 }}>
-              {t('entry.notSet')}
-            </Text>
-          )}
+          <Text
+            class={
+              'text-xs font-medium ' + (link() ? 'text-primary hover:underline' : 'text-foreground')
+            }
+            style={{ numberOfLines: 2 }}
+            tooltip={fullTextTip(props.entry().title)}
+          >
+            {props.entry().title}
+          </Text>
         </View>
       </View>
     </View>

@@ -55,7 +55,7 @@ export function hexColor(value: string): string {
   return /^#[0-9a-fA-F]{8}$/.test(trimmed) ? trimmed.slice(0, 7) : trimmed
 }
 
-/** 标签与分类共用的颜色选择器：饱和度/明度区域 + 色相滑杆 + 十六进制输入。
+/** 分类颜色选择器：饱和度/明度区域 + 色相滑杆 + 十六进制输入。
  *  受控组件：值来自调用方 signal，每次改动经 `onChange` 回写已归一化的 7 位 hex。 */
 export function ColorPickerControl(props: {
   value: string
@@ -70,7 +70,7 @@ export function ColorPickerControl(props: {
       class={props.class ?? 'gap-1.5'}
     >
       <ColorArea
-        accessibilityLabel={t('tag.color')}
+        accessibilityLabel={t('category.color')}
         class="h-16"
         panelClass="rounded-md"
         thumbClass="h-3.5 w-3.5 rounded-full border-2 border-white"
@@ -80,7 +80,7 @@ export function ColorPickerControl(props: {
         <ColorSlider
           colorSpace="hsl"
           channel="hue"
-          accessibilityLabel={t('tag.color')}
+          accessibilityLabel={t('category.color')}
           class="h-6 flex-1 justify-center px-2"
           trackClass="h-2.5 rounded-full"
           thumbClass="h-3.5 w-3.5 rounded-full border-2 border-white"
@@ -88,7 +88,7 @@ export function ColorPickerControl(props: {
         />
         <ColorField
           format="hex"
-          accessibilityLabel={t('tag.hex')}
+          accessibilityLabel={t('common.hex')}
           class="h-7 w-24 rounded-md border border-border bg-background px-2 text-right text-[11px]"
         />
       </View>
@@ -262,6 +262,8 @@ export function Field(props: {
   label: string
   hint?: string
   icon?: IconName
+  /** 标签行右侧的操作区（例如「存为预设」文字按钮）。 */
+  action?: JSX.Element
   children: JSX.Element
   class?: string
 }) {
@@ -270,6 +272,12 @@ export function Field(props: {
       <View class="flex-row items-center gap-1.5">
         {props.icon ? <Icon name={props.icon} size={13} color={token('primary')} /> : null}
         <Text class="text-xs font-medium text-muted-foreground">{props.label}</Text>
+        {props.action ? (
+          <>
+            <View class="flex-1" />
+            {props.action}
+          </>
+        ) : null}
       </View>
       {props.children}
       {props.hint ? <Text class="text-[11px] text-muted-foreground">{props.hint}</Text> : null}

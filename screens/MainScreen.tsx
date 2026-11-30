@@ -9,10 +9,9 @@ import { EntryList } from '../components/EntryList'
 import { NavRail } from '../components/NavRail'
 import { NotesDialog } from '../components/NotesDialog'
 import { PasteImportDialog } from '../components/PasteImportDialog'
-import { PresetsDialog } from '../components/PresetsDialog'
+import { PresetsPage } from '../components/PresetsPage'
 import { SettingsPage } from '../components/SettingsDialog'
 import { Sidebar } from '../components/Sidebar'
-import { TagsDialog } from '../components/TagsDialog'
 import { UpdateDialog } from '../components/UpdateDialog'
 import { UpdateProgressHost } from '../components/UpdateProgressHost'
 import { IconButton, MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame } from '../components/ui'
@@ -64,12 +63,16 @@ export function MainScreen() {
       {/* 桌面三列：第三列自带工具栏（搜索/筛选/新建），不再需要独立标题栏。
           窄屏单列：分类入口收进 AppHeader 的菜单按钮。设置页自带头部，
           不再叠加列表页的 AppHeader。 */}
-      <If when={compact() && activePage() !== 'settings'}>
+      <If when={compact() && activePage() === 'entries'}>
         <AppHeader compact={compact} onOpenCategories={() => categoriesSheetOpen.set(true)} />
       </If>
 
       <If when={activePage() === 'settings'}>
         <SettingsPage />
+      </If>
+
+      <If when={activePage() === 'presets'}>
+        <PresetsPage />
       </If>
 
       <If when={activePage() === 'entries'}>
@@ -130,9 +133,7 @@ export function MainScreen() {
       <If when={categoryEditor()}>{(state) => <CategoryEditor state={state()} />}</If>
 
       <UpdateDialog />
-      <PresetsDialog />
       <PasteImportDialog />
-      <TagsDialog />
       <NotesDialog />
       <UpdateProgressHost />
 

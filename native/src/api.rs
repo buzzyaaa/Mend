@@ -8,7 +8,7 @@ use nsh_core::prelude::*;
 use crate::autostart;
 use crate::dto::{
     Category, CategoryInput, EntryInput, EntrySummary, EntryView, GeneratorOptions,
-    IconFetchReport, ListFilter, Preset, PresetInput, Settings, Tag, TagInput, VaultStatus,
+    IconFetchReport, ListFilter, Preset, PresetInput, Settings, VaultStatus,
 };
 use crate::service;
 
@@ -101,7 +101,7 @@ impl Vault {
     }
 
     /// List entries for a bucket (`all`, `favorites`, `uncategorized`,
-    /// `archive`, `trash`, `category`), optionally filtered by keyword/tag.
+    /// `archive`, `trash`, `category`), optionally filtered by keyword.
     /// Secret fields are decrypted only when a keyword is used.
     pub fn list_entries(filter: ListFilter) -> Result<Vec<EntrySummary>, String> {
         service::list_entries(filter)
@@ -210,27 +210,6 @@ impl Vault {
     /// Persist a manual order for presets of one field type.
     pub fn reorder_presets(field_type: String, ids: Vec<String>) -> Result<(), String> {
         service::reorder_presets(field_type, ids)
-    }
-
-    /// List tag definitions (name + color).
-    pub fn list_tags() -> Result<Vec<Tag>, String> {
-        service::list_tags()
-    }
-
-    /// Create a tag definition.
-    pub fn create_tag(input: TagInput) -> Result<Tag, String> {
-        service::create_tag(input)
-    }
-
-    /// Rename a tag and/or change its color. Entries carrying the old name are
-    /// rewritten to the new one.
-    pub fn update_tag(id: String, input: TagInput) -> Result<Tag, String> {
-        service::update_tag(id, input)
-    }
-
-    /// Delete a tag and strip it from every entry.
-    pub fn delete_tag(id: String) -> Result<(), String> {
-        service::delete_tag(id)
     }
 
     /// Generate a password from the local CSPRNG. Nothing is persisted.

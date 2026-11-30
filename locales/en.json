@@ -40,7 +40,6 @@
     "categories": "Categories",
     "addCategory": "Add category",
     "presets": "Presets",
-    "tags": "Tags",
     "settings": "Settings",
     "back": "Back",
     "categoryManage": "Categories",
@@ -102,15 +101,6 @@
     "notesEdit": "Edit",
     "notesPreview": "Preview",
     "notesPlaceholder": "Markdown supported: headings, lists, bold, code, links…",
-    "tags": "Tags",
-    "tagsSelectHint": "Type to search, click to pick several; names and colors live in the “Tags” dialog at the top right",
-    "chooseTags": "Choose tags",
-    "noTagsSelected": "No tags selected",
-    "noTagMatches": "No matching tags",
-    "clearTags": "Clear selected tags",
-    "tagFilterHint": "Filter by tags, multiple allowed; tap again to clear",
-    "tagFilter": "Filter by tags",
-    "allTags": "All tags",
     "editNotes": "Edit notes",
     "openInBrowser": "Open in browser",
     "noUrl": "No URL",
@@ -133,7 +123,6 @@
     "moveUp": "Move up",
     "titlePlaceholder": "e.g. Work email",
     "titleTooLong": "Title is too long (max 120 characters).",
-    "tagsInvalid": "Too many tags or a tag is too long.",
     "showPasswords": "Show passwords",
     "allTypes": "All types",
     "listView": "List view",
@@ -234,23 +223,8 @@
       "phone": "Phone",
       "password": "Common password"
     },
-    "invalid": "Preset value is required."
-  },
-  "tag": {
-    "title": "Tags",
-    "hint": "Tag names and colors live here; when editing an entry you can only pick from this list",
-    "empty": "No tags yet",
-    "add": "Add tag",
-    "name": "Tag name",
-    "namePlaceholder": "e.g. work",
-    "color": "Color",
-    "hex": "Hex value",
-    "edit": "Edit tag",
-    "deleteConfirm": "Delete tag “%{name}”? It will be removed from every entry.",
-    "noneHint": "No tags available yet: create one in the “Tags” dialog at the top right first",
-    "nameInvalid": "Invalid tag name: required, no commas, at most 32 characters",
-    "duplicate": "A tag with that name already exists",
-    "colorInvalid": "Color must be #RRGGBB"
+    "invalid": "Preset value is required.",
+    "saveCurrent": "Save as preset"
   },
   "trash": {
     "empty": "Trash is empty",
@@ -424,7 +398,8 @@
     "actions": "Actions",
     "loading": "Loading…",
     "retry": "Try again",
-    "retrying": "Retrying…"
+    "retrying": "Retrying…",
+    "hex": "Hex value"
   },
   "category": {
     "color": "Color",
@@ -454,7 +429,6 @@
     "selectedCount": "%{count} selected",
     "skipped": "Skipped %{count} unrecognized lines",
     "editDraft": "Adjust this draft",
-    "tagsHint": "Only tags already defined in this vault are kept. Add new ones under Tags first.",
     "editDone": "Done",
     "categoryHint": "The chosen category applies to every entry in this import.",
     "import": "Import %{count}",

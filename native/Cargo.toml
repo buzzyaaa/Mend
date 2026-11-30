@@ -1,6 +1,6 @@
 [package]
 name = "mend-native"
-version = "0.6.12"
+version = "0.6.13"
 edition = "2024"
 publish = false
 
@@ -15,7 +15,7 @@ codegen-units = 1
 
 
 [dependencies]
-nsh-core = "=0.7.1"
+nsh-core = "=0.7.2"
 mend-core = { path = "../core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

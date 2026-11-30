@@ -100,15 +100,13 @@ test('falls back to one title per line and tolerates empty input', () => {
   expect(empty.skipped).toBe(0)
 })
 
-test('infers title from url and drops undefined tags on conversion', () => {
-  const result = parsePastedEntries('网址: www.example.com\n密码: abc\n标签: 工作,未定义')
+test('infers title from url on conversion', () => {
+  const result = parsePastedEntries('网址: www.example.com\n密码: abc')
   expect(result.entries.length).toBe(1)
   expect(result.entries[0].title).toBe('example.com')
 
-  const input = toEntryInput(result.entries[0], 'cat-1', ['工作'])
+  const input = toEntryInput(result.entries[0], 'cat-1')
   expect(input.title).toBe('example.com')
   expect(input.url).toBe('https://www.example.com')
   expect(input.categoryId).toBe('cat-1')
-  expect(input.tags.length).toBe(1)
-  expect(input.tags[0]).toBe('工作')
 })
