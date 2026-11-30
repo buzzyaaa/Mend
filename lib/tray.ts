@@ -164,6 +164,20 @@ export function installTrayEffect(): void {
   })
 }
 
+/** 单实例召回：nsh.json 开了 `singleInstance` 后，Windows/Linux 上再次启动
+ *  不开新窗口，而是给已有实例先发 `reopen` 再发 `secondInstance` 后退出。
+ *  这里只听 `reopen`（语义已覆盖两种来源：macOS Dock 重开、Windows/Linux
+ *  二次启动），把缩在托盘里的主窗口拉回来——用户再点桌面图标就是这个效果。
+ *  旧外壳可能没有 Application.on，包一层 try 不能影响启动。 */
+export function installReopenHandler(): void {
+  if (!isAvailable) return
+  try {
+    Application.on('reopen', () => openMainWindow())
+  } catch {
+    // 旧外壳 + OTA 包下没有该 API，双击图标无召回效果但不报错。
+  }
+}
+
 /** headless / 无桌面环境下（如 nsh test），复位安装标志避免测试间串扰。 */
 export function resetTrayForTest(): void {
   installed = false

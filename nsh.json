@@ -1,13 +1,14 @@
 {
   "name": "Mend",
   "id": "com.mend.app",
-  "version": "0.6.13",
+  "version": "0.6.14",
   "build": 18,
   "icon": "assets/icon.png",
   "rust": "native",
   "theme": "theme.json",
   "appearance": "system",
   "locales": ["en", "zh-CN"],
+  "singleInstance": true,
   "capabilities": {
     "application": true,
     "clipboard": true,
@@ -19,7 +20,7 @@
     }
   },
   "window": {
-    "title": "Mend v0.6.13",
+    "title": "Mend v0.6.14",
     "closeOnPress": false,
     "restoreBounds": true,
     "defaultSize": {

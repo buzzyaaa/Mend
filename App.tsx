@@ -10,7 +10,7 @@ import { ToastHost } from './components/ToastHost'
 import { ActionButton, FadeIn, Spinner } from './components/ui'
 import { MainScreen } from './screens/MainScreen'
 import { UnlockScreen } from './screens/UnlockScreen'
-import { installTrayEffect, installTrayHandlers } from './lib/tray'
+import { installReopenHandler, installTrayEffect, installTrayHandlers } from './lib/tray'
 import { preferences } from './lib/preferences'
 import {
   boot,
@@ -103,8 +103,11 @@ function App() {
 
   // 关闭按钮交给应用自己处理（首次询问 / 之后按偏好缩托盘或退出），
   // 托盘图标启动即常驻、退出才移除。两者都必须在这里（渲染期）安装。
+  // 单实例召回（nsh.json singleInstance）：二次启动不开新窗口，由已有实例
+  // 收到 reopen 后把主窗口拉回来，也要在渲染期尽早装上。
   installTrayHandlers(mainWindow)
   installTrayEffect()
+  installReopenHandler()
 
   effect(() => {
     if (bootRequested) return
