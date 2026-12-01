@@ -94,5 +94,36 @@ if (!lines.some((line) => /^\[Languages\]/i.test(line))) {
   )
 }
 
+/**
+ * 清掉 0.6.10 / 0.6.11 的 CNB 包（当时用 `--name Mend.cnb` 打包）留下的应用身份。
+ *
+ * 那一版的安装器把 exe、快捷方式、卸载项全写成 `Mend.cnb`，但快捷方式的
+ * AppUserModelID 与正式版同为 `com.mend.app`。覆盖安装只增不删 [Icons] 条目，
+ * 于是系统里会同时存在 `Mend.lnk` 与 `Mend.cnb.lnk` 两个同 AUMID 的快捷方式；
+ * Windows 任务栏按 AUMID 解析时可能挑中旧的那个——名字显示 `Mend.cnb`，
+ * 图标又按它指向的 `Mend.cnb.exe` 去取（文件已被新包覆盖删除），最后退回
+ * 通用图标。清理这三处即可让任务栏回到 Mend 身份。
+ */
+const legacyDeletes = [
+  'Type: files; Name: "{app}\\Mend.cnb.exe"',
+  'Type: files; Name: "{app}\\Mend-cnb.exe"',
+  'Type: files; Name: "{autoprograms}\\Mend.cnb.lnk"',
+  'Type: files; Name: "{autodesktop}\\Mend.cnb.lnk"',
+  'Type: files; Name: "{userappdata}\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Mend.cnb.lnk"',
+]
+const installDeleteAt = lines.findIndex((line) => /^\[InstallDelete\]\s*$/i.test(line))
+if (installDeleteAt >= 0) {
+  // nsh 自己生成了 [InstallDelete]（清 {app}\nsh），追加到该段末尾。
+  let tail = installDeleteAt + 1
+  while (tail < lines.length && !/^\[/.test(lines[tail])) tail += 1
+  lines.splice(tail, 0, ...legacyDeletes, '')
+} else {
+  const filesAt = lines.findIndex((line) => /^\[Files\]\s*$/i.test(line))
+  const insertAt = filesAt >= 0 ? filesAt : lines.length
+  lines.splice(insertAt, 0, '', '[InstallDelete]', ...legacyDeletes, '')
+}
+
 fs.writeFileSync(issPath, `${lines.join('\n')}\n`, 'utf8')
-console.log(`patched ${issPath}: OutputBaseFilename=${outputName}, Setup Language (en / zh)`)
+console.log(
+  `patched ${issPath}: OutputBaseFilename=${outputName}, Setup Language (en / zh), legacy Mend.cnb cleanup`,
+)

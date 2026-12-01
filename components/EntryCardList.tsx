@@ -2,7 +2,7 @@ import { List, platform, signal, Text, View, windowSize, type ListRef } from 'ns
 import { Scrollbar } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { displayedEntries, loadMoreEntries } from '../lib/state'
+import { currentCategoryId, displayedEntries, entryNotes, loadMoreEntries } from '../lib/state'
 import type { EntrySummary } from '../lib/types'
 import {
   categoryOf,
@@ -31,7 +31,10 @@ function EntryCard(props: { entry: () => EntrySummary }) {
   const category = () => categoryOf(entry())
 
   return (
-    <View class="gap-2 rounded-xl border border-border bg-card p-3 shadow-sm" accessibilityLabel={entry().title}>
+    <View
+      class="gap-2 rounded-xl border border-border bg-card p-3 shadow-sm"
+      accessibilityLabel={entry().title}
+    >
       <View class="flex-row items-start gap-2">
         <View class="min-w-0 flex-1">
           <EntryTitleCell entry={entry} category={category} card />
@@ -41,19 +44,28 @@ function EntryCard(props: { entry: () => EntrySummary }) {
         </View>
       </View>
 
+      {/* 分类放在账号上方；点开具体分组后 currentCategoryId 非空，卡片里不再重复显示。 */}
+      <If when={!currentCategoryId()}>
+        <Text class="text-[10px] text-muted-foreground" testID="card-category">
+          {category()?.name ?? t('entry.uncategorized')}
+        </Text>
+      </If>
+
       <View class="gap-1 rounded-lg bg-muted/30 px-2 py-2">
         <EntryFieldPair rows={() => credentialsRows(entry())} card />
         <EntryFieldPair rows={() => contactRows(entry())} card />
       </View>
 
-      <View class="flex-row items-end justify-between gap-2 border-t border-border pt-2">
-        <View class="min-w-0 flex-1 gap-0.5">
-          <Text class="text-[10px] text-muted-foreground" style={{ numberOfLines: 1 }}>
-            {category()?.name ?? t('entry.uncategorized')}
-          </Text>
-          <EntryNotesCell entry={entry} card />
+      <View class="gap-2 border-t border-border pt-2">
+        {/* 备注独占横线下方一块区域，最多 5 行；空备注完全不渲染，一点占位都不留。 */}
+        <If when={Boolean(entryNotes()[entry().id]?.trim())}>
+          <View class="rounded-md bg-muted/30 px-2 py-2" testID="card-notes">
+            <EntryNotesCell entry={entry} card />
+          </View>
+        </If>
+        <View class="flex-row justify-end">
+          <EntryActions entry={entry} card />
         </View>
-        <EntryActions entry={entry} card />
       </View>
     </View>
   )

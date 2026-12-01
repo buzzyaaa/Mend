@@ -139,13 +139,32 @@ test('sets up a vault, creates an entry, and locks', async () => {
   await app.waitFor('text:octocat')
   expect(app.shows('id:table-header-name')).toBe(false)
   expect(app.shows('id:category-edge')).toBe(false)
+  // 卡片：分类显示在账号上方；空备注完全不渲染，一点占位都不留。
+  expect(app.shows('id:card-category')).toBe(true)
+  expect(app.shows('id:card-notes')).toBe(false)
+  expect(app.shows('id:edit-notes')).toBe(false)
   // 详情弹窗已整体删除：卡片态与列表态都没有它的关闭按钮/弹层标签。
   expect(app.shows('id:detail-close')).toBe(false)
   expect(app.shows('label:View details')).toBe(false)
   await app.press('id:view-list')
   await app.waitFor('id:table-header-name')
+  expect(app.shows('id:card-category')).toBe(false)
   expect(app.shows('id:detail-close')).toBe(false)
   expect(app.shows('label:View details')).toBe(false)
+
+  // 有备注时：卡片横线下方独立区域出现（空备注时上面已断言无占位）。
+  await app.press('id:edit-notes')
+  await app.waitFor('id:notes-input')
+  // 写入备注：左右两栏都应可见（headless 下 TextView 的换行测量与真实 GUI 不同，
+  // 滚动位置不做断言；两侧滚动同步靠 Scroll 的 onScroll + scrollTo 互相同步）。
+  await app.type('id:notes-input', 'line one')
+  expect(app.shows('id:notes-preview-scroll')).toBe(true)
+  await app.press('text:Save')
+  await app.press('id:view-card')
+  await app.waitFor('id:card-notes')
+  expect(app.shows('id:edit-notes')).toBe(true)
+  await app.press('id:view-list')
+  await app.waitFor('id:table-header-name')
 
   // 列宽拖动已整体取消：任何列都不再有把手，工具栏也没有「重置列宽」入口。
   expect(app.shows('label:Reset')).toBe(false)
@@ -159,11 +178,15 @@ test('sets up a vault, creates an entry, and locks', async () => {
   await app.press('id:column-config')
   await app.waitFor('id:column-toggle-notes')
   expect(app.shows('label:Reset column widths')).toBe(false)
+  // 对勾必须随开关即时显隐：菜单用 closeOnSelect=false 保持展开，便于连续切换。
+  expect(app.shows('id:column-check-notes')).toBe(true)
   await app.press('id:column-toggle-notes')
   await app.wait(100)
   expect(app.shows('id:table-header-notes')).toBe(false)
+  expect(app.shows('id:column-check-notes')).toBe(false)
   await app.press('id:column-toggle-notes')
   await app.waitFor('id:table-header-notes')
+  expect(app.shows('id:column-check-notes')).toBe(true)
   await app.press('id:column-config')
   await app.wait(100)
 

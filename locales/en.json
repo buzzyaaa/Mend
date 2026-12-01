@@ -207,6 +207,7 @@
     "title": "Presets",
     "hint": "Preset candidates for usernames, emails, phones and common passwords; encrypted at rest, visible only when unlocked",
     "empty": "No presets yet",
+    "listTitle": "Preset list",
     "add": "Add preset",
     "addFor": "Add %{type} preset",
     "edit": "Edit preset",

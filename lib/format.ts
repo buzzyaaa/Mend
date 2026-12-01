@@ -55,6 +55,19 @@ export function notesPreview(notes: string, limit = 120): string {
   }
 }
 
+/** Markdown notes as multiline plain text for card rows: keeps line breaks, no char limit
+ *  (the Text view clamps to 5 lines with an ellipsis). */
+export function notesPlainText(notes: string): string {
+  const text = notes.trim()
+  if (!text) return ''
+  try {
+    const document = TextView.parse(text)
+    return TextView.plainText(document).trim()
+  } catch {
+    return text.replace(/[#*_>`~[\]()!-]/g, ' ').trim()
+  }
+}
+
 export function normalizeUrl(raw: string): string | null {
   const value = raw.trim()
   if (!value) return null

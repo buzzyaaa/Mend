@@ -296,6 +296,9 @@ export function Field(props: {
 const INPUT_CLASS =
   'w-full rounded-md border border-input bg-background px-2.5 text-xs ' +
   'text-foreground placeholder:text-muted-foreground'
+/** 外套 Scroll 的多行输入框用：边框与底色交给外层容器，否则会出现「框里还有一个框」。 */
+const INPUT_FRAMELESS_CLASS =
+  'w-full bg-transparent px-2.5 text-xs text-foreground placeholder:text-muted-foreground'
 
 export function TextField(props: {
   value: string
@@ -307,6 +310,12 @@ export function TextField(props: {
   onSubmit?: () => void
   /** 失焦回调；行内编辑用它做「失焦即保存」。 */
   onBlur?: () => void
+  /** 多行输入框内容高度变化（用于外套 Scroll 时让输入框自适应高度）。 */
+  onContentSizeChange?: (event: { size: { width: number; height: number } }) => void
+  /** 多行输入框自带的滚动条；外套 Scroll 时关掉，避免出现两条滚动条。 */
+  scrollbar?: boolean
+  /** 不要自带边框/底色：外层容器（如 Scroll）已经有框了。 */
+  frameless?: boolean
   class?: string
   style?: Record<string, unknown>
   accessibilityLabel?: string
@@ -321,6 +330,8 @@ export function TextField(props: {
         props.onChange(event.value)
       }}
       onBlur={props.onBlur ? () => props.onBlur?.() : undefined}
+      onContentSizeChange={props.onContentSizeChange}
+      scrollbar={props.scrollbar}
       placeholder={props.placeholder}
       multiline={!!props.multiline}
       autoFocus={props.autoFocus}
@@ -331,7 +342,7 @@ export function TextField(props: {
       // standard values and the native side ignores unknown ones.
       autoComplete={props.autoComplete as never}
       onSubmit={props.onSubmit ? () => props.onSubmit?.() : undefined}
-      class={`${INPUT_CLASS} ${props.multiline ? '' : 'h-8'} ${props.class ?? ''}`}
+      class={`${props.frameless ? INPUT_FRAMELESS_CLASS : INPUT_CLASS} ${props.multiline ? '' : 'h-8'} ${props.class ?? ''}`}
       style={{
         fontSize: 12,
         ...props.style,
@@ -608,8 +619,13 @@ export function SettingsCard(props: { children: JSX.Element; class?: string }) {
   )
 }
 
-/** 卡片头：左侧品牌色图标块 + 标题/说明。 */
-export function CardHeader(props: { icon: IconName; title: string; hint?: string }) {
+/** 卡片头：左侧品牌色图标块 + 标题/说明，右上角可放该卡片的操作。 */
+export function CardHeader(props: {
+  icon: IconName
+  title: string
+  hint?: string
+  action?: JSX.Element
+}) {
   return (
     <View class="flex-row items-start gap-2.5">
       <View class="h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
@@ -619,6 +635,7 @@ export function CardHeader(props: { icon: IconName; title: string; hint?: string
         <Text class="text-sm font-semibold text-foreground">{props.title}</Text>
         {props.hint ? <Text class="text-[11px] text-muted-foreground">{props.hint}</Text> : null}
       </View>
+      {props.action ? <View class="shrink-0">{props.action}</View> : null}
     </View>
   )
 }

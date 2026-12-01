@@ -1,10 +1,10 @@
-import { signal, Text, View } from 'nsh'
+import { Scroll, signal, Text, View } from 'nsh'
 import { Tab, Tabs } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import { activePage, confirm, movePreset, presets, removePreset, savePreset } from '../lib/state'
 import type { Preset, PresetInput } from '../lib/types'
-import { ActionButton, EmptyState, IconButton, TextField } from './ui'
+import { ActionButton, CardHeader, EmptyState, IconButton, SettingsCard, TextField } from './ui'
 
 const TYPES = ['username', 'email', 'phone', 'password'] as const
 type PresetType = (typeof TYPES)[number]
@@ -89,7 +89,7 @@ function PresetRow(props: { preset: Preset; index: number; total: number; onInva
   }
 
   return (
-    <View class="flex-row items-center gap-1.5 rounded-lg border border-border bg-background px-1.5 py-1">
+    <View class="flex-row items-center gap-1.5 rounded-lg border border-border bg-muted/40 px-2 py-1.5">
       <View class="flex min-w-0 flex-row items-center" style={{ flex: 3 }}>
         {fieldView('value')}
       </View>
@@ -180,96 +180,101 @@ export function PresetsPage() {
 
   return (
     <View class="h-full min-h-0 flex-col bg-background">
-      <View class="flex-row items-center gap-2 border-b border-border bg-card px-4 py-2">
-        <View class="flex-1 gap-0.5">
-          <Text class="text-sm font-semibold text-foreground">{t('preset.title')}</Text>
-          <Text class="text-xs text-muted-foreground">{t('preset.hint')}</Text>
-        </View>
-        <ActionButton
-          icon="list"
-          label={t('entry.listTitle')}
-          variant="ghost"
-          class="h-7 px-2"
-          testID="presets-back"
-          onPress={() => activePage.set('entries')}
-        />
-      </View>
-
-      <View class="min-h-0 flex-1 overflow-hidden">
-        <View class="mx-auto flex h-full min-h-0 w-full max-w-[900px] flex-col gap-3 p-4">
-          {/* 新增表单置顶：一行 [值（必填）][说明（选填）][新增]，新增到当前选中的类型 */}
-          <View class="gap-1.5 rounded-lg border border-border bg-muted/40 p-2.5">
-            <View class="flex-row items-center gap-2">
-              <View class="flex min-w-0 flex-1 flex-row items-center">
-                <TextField
-                  value={value()}
-                  onChange={value.set}
-                  placeholder={t('preset.valuePlaceholder')}
-                  maxLength={512}
-                  accessibilityLabel={t('preset.value')}
-                  onSubmit={() => void submit()}
-                  class="h-8"
+      <View class="min-h-0 flex-1">
+        <Scroll class="flex-1" contentClass="mx-auto w-full gap-4 px-6 pb-16 pt-6 max-w-[980px]">
+          {/* 页头并入首张卡片：标题/说明 + 右上角返回密码列表，表单收成同一行。 */}
+          <SettingsCard>
+            <CardHeader
+              icon="plus"
+              title={t('preset.title')}
+              hint={t('preset.hint')}
+              action={
+                <ActionButton
+                  icon="list"
+                  label={t('entry.listTitle')}
+                  variant="ghost"
+                  class="h-7 px-2"
+                  testID="presets-back"
+                  onPress={() => activePage.set('entries')}
+                />
+              }
+            />
+            <View class="gap-1.5">
+              <View class="flex-row items-center gap-2">
+                <View class="flex min-w-0 flex-1 flex-row items-center">
+                  <TextField
+                    value={value()}
+                    onChange={value.set}
+                    placeholder={t('preset.valuePlaceholder')}
+                    maxLength={512}
+                    accessibilityLabel={t('preset.value')}
+                    onSubmit={() => void submit()}
+                  />
+                </View>
+                <View class="flex min-w-0 flex-1 flex-row items-center">
+                  <TextField
+                    value={label()}
+                    onChange={label.set}
+                    placeholder={t('preset.labelPlaceholder')}
+                    maxLength={40}
+                    accessibilityLabel={t('preset.label')}
+                    onSubmit={() => void submit()}
+                  />
+                </View>
+                <ActionButton
+                  label={t('preset.addFor', { type: typeLabel(activeType()) })}
+                  variant="primary"
+                  icon="plus"
+                  class="shrink-0"
+                  disabled={busy()}
+                  onPress={() => void submit()}
                 />
               </View>
-              <View class="flex min-w-0 flex-1 flex-row items-center">
-                <TextField
-                  value={label()}
-                  onChange={label.set}
-                  placeholder={t('preset.labelPlaceholder')}
-                  maxLength={40}
-                  accessibilityLabel={t('preset.label')}
-                  onSubmit={() => void submit()}
-                  class="h-8"
-                />
-              </View>
-              <ActionButton
-                label={t('preset.addFor', { type: typeLabel(activeType()) })}
-                variant="primary"
-                icon="plus"
-                disabled={busy()}
-                onPress={() => void submit()}
-              />
+              <If when={error()}>
+                <Text class="text-xs text-destructive">{error()}</Text>
+              </If>
             </View>
-            <If when={error()}>
-              <Text class="text-xs text-destructive">{error()}</Text>
-            </If>
-          </View>
+          </SettingsCard>
 
-          <Tabs class="flex-row gap-1 rounded-lg bg-muted p-1">
-            <Each of={TYPES} key={(type) => type}>
-              {(type) => (
-                <Tab
-                  selected={activeType() === type()}
-                  onPress={() => {
-                    activeType.set(type())
-                    resetForm()
-                  }}
-                  class="flex-1 items-center rounded-md px-2.5 py-1.5 selected:bg-card"
-                >
-                  <Text class="text-xs text-foreground">
-                    {`${typeLabel(type())} (${forType(type()).length})`}
-                  </Text>
-                </Tab>
-              )}
-            </Each>
-          </Tabs>
+          {/* 预设列表：同样放进白色卡片，四类切换 + 行内编辑。 */}
+          <SettingsCard>
+            <CardHeader icon="clipboard-list" title={t('preset.listTitle')} />
+            <Tabs class="flex-row gap-1 rounded-lg bg-muted p-1">
+              <Each of={TYPES} key={(type) => type}>
+                {(type) => (
+                  <Tab
+                    selected={activeType() === type()}
+                    onPress={() => {
+                      activeType.set(type())
+                      resetForm()
+                    }}
+                    class="flex-1 items-center rounded-md px-2.5 py-1.5 selected:bg-card"
+                  >
+                    <Text class="text-xs text-foreground">
+                      {`${typeLabel(type())} (${forType(type()).length})`}
+                    </Text>
+                  </Tab>
+                )}
+              </Each>
+            </Tabs>
 
-          <View class="min-h-0 flex-1 gap-1.5">
-            <If when={forType(activeType()).length === 0}>
-              <EmptyState icon="clipboard-list" title={t('preset.empty')} />
-            </If>
-            <Each of={forType(activeType())} key={(preset) => preset.id}>
-              {(preset, index) => (
-                <PresetRow
-                  preset={preset()}
-                  index={index()}
-                  total={forType(activeType()).length}
-                  onInvalid={() => error.set(t('preset.invalid'))}
-                />
-              )}
-            </Each>
-          </View>
-        </View>
+            <View class="gap-1.5">
+              <If when={forType(activeType()).length === 0}>
+                <EmptyState icon="clipboard-list" title={t('preset.empty')} />
+              </If>
+              <Each of={forType(activeType())} key={(preset) => preset.id}>
+                {(preset, index) => (
+                  <PresetRow
+                    preset={preset()}
+                    index={index()}
+                    total={forType(activeType()).length}
+                    onInvalid={() => error.set(t('preset.invalid'))}
+                  />
+                )}
+              </Each>
+            </View>
+          </SettingsCard>
+        </Scroll>
       </View>
     </View>
   )

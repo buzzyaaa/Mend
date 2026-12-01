@@ -2,7 +2,7 @@ import { Text, token, View } from 'nsh'
 import { Checkbox } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { normalizeUrl, notesPreview } from '../lib/format'
+import { normalizeUrl, notesPlainText, notesPreview } from '../lib/format'
 import {
   canManualReorder,
   categories,
@@ -33,8 +33,6 @@ import { EntryIcon } from './EntryIcon'
 import { Icon } from './Icon'
 import { fullTextTip, IconButton } from './ui'
 
-/** 备注在列表里显示的简写字数（Markdown 会被压成纯文本一行）。 */
-export const NOTES_PREVIEW_CHARS = 28
 /** 两行字段格低于这个列宽就不再显示「账号：」前缀，把宽度让给值本身。 */
 export const FIELD_PAIR_COMPACT_WIDTH = 120
 
@@ -246,18 +244,16 @@ export function contactRows(entry: EntrySummary) {
 }
 
 /** 备注格：表格里从左上角起最多两行、超出省略号，悬停读全文；点击打开备注编辑弹窗。
- *  卡片视图沿用单行简写。 */
+ *  卡片视图保留换行、最多五行、超出省略号；空备注由卡片侧决定是否渲染。 */
 export function EntryNotesCell(props: { entry: () => EntrySummary; card?: boolean }) {
   const raw = () => entryNotes()[props.entry().id] ?? ''
   const notes = () =>
-    props.card
-      ? notesPreview(raw(), NOTES_PREVIEW_CHARS)
-      : notesPreview(raw(), Number.MAX_SAFE_INTEGER)
+    props.card ? notesPlainText(raw()) : notesPreview(raw(), Number.MAX_SAFE_INTEGER)
   return (
     <View
       class={
         'cursor-pointer rounded-md transition hover:bg-primary/10 ' +
-        (props.card ? 'flex-row items-center' : 'h-full min-w-0 flex-row items-start pt-1.5')
+        (props.card ? 'min-w-0 flex-col items-start' : 'h-full min-w-0 flex-row items-start pt-1.5')
       }
       role="button"
       testID="edit-notes"
@@ -269,7 +265,7 @@ export function EntryNotesCell(props: { entry: () => EntrySummary; card?: boolea
         class={
           'min-w-0 shrink text-[11px] ' + (notes() ? 'text-foreground' : 'text-muted-foreground')
         }
-        style={{ numberOfLines: props.card ? 1 : 2 }}
+        style={{ numberOfLines: props.card ? 5 : 2 }}
       >
         {notes() || t('entry.notSet')}
       </Text>

@@ -1,4 +1,4 @@
-import { computed, Text, token } from 'nsh'
+import { computed, Text, token, View } from 'nsh'
 import { Menu, MenuItem } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
@@ -35,34 +35,41 @@ export function ColumnConfigMenu() {
       trigger={trigger}
     >
       {COLUMNS.map((col) => {
-        const visible = preferences().visibleColumns[col.key]
+        // signal 读取必须包成函数再在 JSX 属性里调用，nsh 才会逐次追踪。
+        // 写成 const 快照会让 checked 与对勾停在首次渲染的值（列显隐却正常，因为 DataTable 直接读 signal）。
+        const visible = () => preferences().visibleColumns[col.key]
+        const locked = () => visible() && visibleCount() === 1
         return (
           <MenuItem
-            checked={visible}
+            checked={visible()}
             closeOnSelect={false}
             // 最后一列可见时禁止取消，避免出现只剩标题的空列表。
-            disabled={visible && visibleCount() === 1}
+            disabled={locked()}
             class={
-              'h-8 min-w-[176px] flex-row items-center gap-2 rounded px-2 transition ' +
-              (visible && visibleCount() === 1
-                ? 'cursor-not-allowed'
-                : 'cursor-pointer hover:bg-accent')
+              'h-8 w-[176px] flex-row items-center rounded px-2 transition ' +
+              (locked() ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-accent')
             }
-            indicatorClass="w-4 items-center justify-center opacity-0 checked:opacity-100"
-            indicator={<Icon name="check" size={12} color={token('primary')} />}
             accessibilityLabel={t(col.labelKey)}
             testID={`column-toggle-${col.key}`}
-            onSelect={() => setColumnVisible(col.key, !preferences().visibleColumns[col.key])}
+            onSelect={() => setColumnVisible(col.key, !visible())}
           >
-            <Text
-              class={
-                visible && visibleCount() === 1
-                  ? 'text-xs text-muted-foreground'
-                  : 'text-xs text-popover-foreground'
-              }
-            >
-              {t(col.labelKey)}
-            </Text>
+            <View class="w-full flex-row items-center justify-between gap-2">
+              <Text
+                class={
+                  locked() ? 'text-xs text-muted-foreground' : 'text-xs text-popover-foreground'
+                }
+              >
+                {t(col.labelKey)}
+              </Text>
+              {/* 对勾固定在最右侧且始终占位，避免显隐时文字左右跳动。 */}
+              <View class="w-4 shrink-0 items-center justify-center">
+                <If when={visible()}>
+                  <View testID={`column-check-${col.key}`} class="items-center justify-center">
+                    <Icon name="check" size={12} color={token('primary')} />
+                  </View>
+                </If>
+              </View>
+            </View>
           </MenuItem>
         )
       })}
