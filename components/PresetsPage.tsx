@@ -2,7 +2,15 @@ import { Scroll, signal, Text, View } from 'nsh'
 import { Tab, Tabs } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { activePage, confirm, movePreset, presets, removePreset, savePreset } from '../lib/state'
+import {
+  activePage,
+  confirm,
+  findPresetByValue,
+  movePreset,
+  presets,
+  removePreset,
+  savePreset,
+} from '../lib/state'
 import type { Preset, PresetInput } from '../lib/types'
 import { ActionButton, CardHeader, EmptyState, IconButton, SettingsCard, TextField } from './ui'
 
@@ -15,7 +23,13 @@ function typeLabel(type: string): string {
 
 /** 值在前面且必填，说明在后面且选填；点击任一字段就地编辑，失焦/回车/保存按钮提交。
  *  只提交被改的字段，说明可以清空。 */
-function PresetRow(props: { preset: Preset; index: number; total: number; onInvalid: () => void }) {
+function PresetRow(props: {
+  preset: Preset
+  index: number
+  total: number
+  onInvalid: () => void
+  onDuplicate: () => void
+}) {
   const editing = signal<'value' | 'label' | null>(null)
   const draft = signal('')
   const busy = signal(false)
@@ -35,6 +49,11 @@ function PresetRow(props: { preset: Preset; index: number; total: number; onInva
     editing.set(null)
     if (field === 'value' && !next) {
       props.onInvalid()
+      return
+    }
+    // 同类同值即为重复，说明文字不参与比较。
+    if (field === 'value' && findPresetByValue(current.fieldType, next, current.id)) {
+      props.onDuplicate()
       return
     }
     if (next === original) return
@@ -164,6 +183,10 @@ export function PresetsPage() {
       error.set(t('preset.invalid'))
       return
     }
+    if (findPresetByValue(activeType(), trimmedValue)) {
+      error.set(t('preset.duplicate'))
+      return
+    }
     busy.set(true)
     try {
       const input: PresetInput = {
@@ -269,6 +292,7 @@ export function PresetsPage() {
                     index={index()}
                     total={forType(activeType()).length}
                     onInvalid={() => error.set(t('preset.invalid'))}
+                    onDuplicate={() => error.set(t('preset.duplicate'))}
                   />
                 )}
               </Each>

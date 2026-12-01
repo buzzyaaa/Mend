@@ -19,7 +19,14 @@ fn current_exe() -> Result<PathBuf, String> {
 
 /// 启动时用来校准 UI 偏好：真正决定开机是否自启的是原生注册项，不是偏好文件。
 /// 用户也可能从系统设置里直接删掉登录项，所以以这里为准。
+///
+/// 开发/调试（数据目录被环境变量隔离）时一律当作「未启用」：登录项是**整机共享**
+/// 的（Windows 是 HKCU 的 Run 键，名字固定 `Mend`），开发宿主一旦写它，正式版的
+/// 开机自启就被这个临时构建顶掉，甚至指向 `target\debug` 里的临时 exe。
 pub fn enabled() -> Result<bool, String> {
+    if crate::service::isolated() {
+        return Ok(false);
+    }
     #[cfg(windows)]
     return windows_enabled();
     #[cfg(target_os = "macos")]
@@ -32,7 +39,13 @@ pub fn enabled() -> Result<bool, String> {
 
 /// `enabled=true` 写入登录项，`false` 删除。成功时返回 `enabled`，
 /// 供 UI 直接写回偏好（以原生实际状态为准）。
+///
+/// 隔离模式下是空操作并返回 `false`：既不能写（会顶掉正式版的自启），
+/// 也不能删（会把正式版的自启删掉）。开发宿主本就不该随登录启动。
 pub fn set(enabled: bool) -> Result<bool, String> {
+    if crate::service::isolated() {
+        return Ok(false);
+    }
     #[cfg(windows)]
     windows_set(enabled)?;
     #[cfg(target_os = "macos")]

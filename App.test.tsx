@@ -122,6 +122,8 @@ test('sets up a vault, creates an entry, and locks', async () => {
   await app.type('label:Username', 'octocat')
   await app.type('label:Password', 's3cret')
   // 字段旁「存为预设」直接保存当前输入，不需要先保存条目再回预设页手输。
+  // 显隐按输入停止 300ms 后的快照判断，测试也要等过防抖窗口。
+  await app.wait(350)
   await app.press('id:preset-add-username')
   await app.wait(100)
   await app.press('text:Save')

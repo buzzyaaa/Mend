@@ -1,12 +1,12 @@
 {
   "name": "mend",
-  "version": "0.6.15",
+  "version": "0.6.16",
   "private": true,
   "type": "module",
   "description": "Local offline encrypted password manager (Native Shell / TSX + Rust)",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "dev:raw": "nsh dev .",
+    "dev:raw": "node scripts/dev.mjs --raw",
     "build": "nsh build .",
     "package": "nsh package . --target windows",
     "test": "nsh test .",

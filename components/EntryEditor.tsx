@@ -1,10 +1,19 @@
-import { effect, Scroll, signal, Text, View, windowSize } from 'nsh'
-import { Dialog, Tab, Tabs, TextView } from 'nsh/base'
+import { cleanup, effect, Scroll, signal, Text, View, windowSize } from 'nsh'
+import { Dialog, Switch, Tab, Tabs, TextView } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import { errorText } from '../lib/errors'
 import { categoryEmoji } from '../lib/category-icons'
-import { categories, confirm, entryEditor, presets, saveEntry, savePreset } from '../lib/state'
+import {
+  categories,
+  confirm,
+  entryEditor,
+  findPresetByValue,
+  presets,
+  saveEntry,
+  savePreset,
+  touchActivity,
+} from '../lib/state'
 import type { EntryEditorState, EntryInput } from '../lib/types'
 import * as native from '../lib/native'
 import { GeneratorDialog } from './GeneratorDialog'
@@ -15,7 +24,6 @@ import {
   IconButton,
   SelectField,
   Spinner,
-  SwitchField,
   PasswordField,
   TextField,
   MODAL_BACKDROP_CLASS,
@@ -40,6 +48,22 @@ function emptyForm(categoryId: string | null): EntryInput {
 function formKey(form: EntryInput): string {
   return JSON.stringify(form)
 }
+
+type PresetField = 'username' | 'password' | 'email' | 'phone'
+
+/** 「存为预设」按钮只对输入停止 300ms 后的快照判断可用性，
+ *  避免每敲一个字就闪一下按钮。 */
+function presetValues(form: EntryInput): Record<PresetField, string> {
+  return {
+    username: form.username,
+    password: form.password,
+    email: form.email,
+    phone: form.phone,
+  }
+}
+
+/** 输入停止 300ms 后才把当前值交给按钮状态判断；同类同值已有预设则禁用置灰。 */
+const PRESET_DEBOUNCE_MS = 300
 
 function applyPreset(
   type: string,
@@ -66,6 +90,21 @@ export function EntryEditor(props: { state: EntryEditorState }) {
   const error = signal('')
   const tab = signal<'edit' | 'preview'>('edit')
   const generatorOpen = signal(false)
+  const presetProbe = signal(presetValues(emptyForm(props.state.categoryId)))
+  let presetTimer: ReturnType<typeof setTimeout> | null = null
+
+  cleanup(() => {
+    if (presetTimer !== null) clearTimeout(presetTimer)
+  })
+
+  effect(() => {
+    const snapshot = presetValues(form())
+    if (presetTimer !== null) clearTimeout(presetTimer)
+    presetTimer = setTimeout(() => {
+      presetTimer = null
+      presetProbe.set(snapshot)
+    }, PRESET_DEBOUNCE_MS)
+  })
 
   effect(() => {
     const id = props.state.id
@@ -104,8 +143,25 @@ export function EntryEditor(props: { state: EntryEditorState }) {
   /** 把当前字段值直接存成该类型的预设值，省去再开预设页手动录入。 */
   async function saveAsPreset(type: string, raw: string) {
     const value = raw.trim()
-    if (!value) return
+    if (!value || findPresetByValue(type, value)) return
     await savePreset({ fieldType: type, label: '', value }, null)
+  }
+
+  /** 字段标签右上角的「存为预设」：始终占位避免布局跳动；值非空且同类未存过时
+   *  显示为主色文字可点，否则灰色禁用。判断基于 300ms 防抖后的快照。 */
+  function presetSaveAction(type: PresetField, testID: string) {
+    const value = presetProbe()[type].trim()
+    const canSave = value.length > 0 && !findPresetByValue(type, value)
+    return (
+      <ActionButton
+        variant={canSave ? 'primary-ghost' : 'ghost'}
+        label={t('preset.saveCurrent')}
+        class="h-4 px-1"
+        testID={testID}
+        disabled={!canSave}
+        onPress={() => void saveAsPreset(type, value)}
+      />
+    )
   }
 
   function requestClose() {
@@ -186,34 +242,70 @@ export function EntryEditor(props: { state: EntryEditorState }) {
             />
           </Field>
 
-          <Field label={t('entry.category')}>
-            <SelectField
-              items={categoryItems}
-              value={form().categoryId ?? null}
+          <Field label={t('entry.url')}>
+            <TextField
+              value={form().url ?? ''}
               onChange={(value) =>
                 form.update((current) => ({
                   ...current,
-                  categoryId: value ? value : null,
+                  url: value.trim() ? value : null,
                 }))
               }
-              placeholder={t('entry.uncategorized')}
+              placeholder="https://"
+              autoComplete="url"
+              accessibilityLabel={t('entry.url')}
             />
           </Field>
+
+          {/* 星标与分类同一行、各占一半宽度；两个 Field 让标签行与输入行分别对齐。 */}
+          <View class="flex-row gap-3">
+            <View class="min-w-0 flex-1">
+              <Field label={t('entry.category')}>
+                <SelectField
+                  items={categoryItems}
+                  value={form().categoryId ?? null}
+                  onChange={(value) =>
+                    form.update((current) => ({
+                      ...current,
+                      categoryId: value ? value : null,
+                    }))
+                  }
+                  placeholder={t('entry.uncategorized')}
+                />
+              </Field>
+            </View>
+            <View class="min-w-0 flex-1">
+              <Field label={t('entry.star')}>
+                <View
+                  class="h-8 flex-row items-center gap-2 cursor-pointer"
+                  onPress={() => {
+                    touchActivity()
+                    form.update((current) => ({ ...current, favorite: !current.favorite }))
+                  }}
+                >
+                  <Switch
+                    checked={form().favorite}
+                    onChange={(event) => {
+                      touchActivity()
+                      form.update((current) => ({ ...current, favorite: event.checked }))
+                    }}
+                    trackClass="h-5 w-9 flex-row items-center justify-start rounded-full bg-muted p-0.5 transition checked:bg-primary cursor-pointer"
+                    thumbClass="h-4 w-4 rounded-full bg-background checked:translate-x-4"
+                    accessibilityLabel={t('entry.star')}
+                  />
+                  <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+                    {t('entry.starredHint')}
+                  </Text>
+                </View>
+              </Field>
+            </View>
+          </View>
 
           <View class="flex-row gap-3">
             <View class="flex-1">
               <Field
                 label={t('entry.username')}
-                action={
-                  <ActionButton
-                    variant="ghost"
-                    label={t('preset.saveCurrent')}
-                    class="h-6 px-1.5"
-                    testID="preset-add-username"
-                    disabled={!form().username.trim()}
-                    onPress={() => void saveAsPreset('username', form().username)}
-                  />
-                }
+                action={presetSaveAction('username', 'preset-add-username')}
               >
                 <TextField
                   value={form().username}
@@ -232,16 +324,7 @@ export function EntryEditor(props: { state: EntryEditorState }) {
             <View class="flex-1">
               <Field
                 label={t('entry.password')}
-                action={
-                  <ActionButton
-                    variant="ghost"
-                    label={t('preset.saveCurrent')}
-                    class="h-6 px-1.5"
-                    testID="preset-add-password"
-                    disabled={!form().password.trim()}
-                    onPress={() => void saveAsPreset('password', form().password)}
-                  />
-                }
+                action={presetSaveAction('password', 'preset-add-password')}
               >
                 <View class="flex-row items-center gap-1.5">
                   <PasswordField
@@ -271,16 +354,7 @@ export function EntryEditor(props: { state: EntryEditorState }) {
             <View class="flex-1">
               <Field
                 label={t('entry.email')}
-                action={
-                  <ActionButton
-                    variant="ghost"
-                    label={t('preset.saveCurrent')}
-                    class="h-6 px-1.5"
-                    testID="preset-add-email"
-                    disabled={!form().email.trim()}
-                    onPress={() => void saveAsPreset('email', form().email)}
-                  />
-                }
+                action={presetSaveAction('email', 'preset-add-email')}
               >
                 <TextField
                   value={form().email}
@@ -299,16 +373,7 @@ export function EntryEditor(props: { state: EntryEditorState }) {
             <View class="flex-1">
               <Field
                 label={t('entry.phone')}
-                action={
-                  <ActionButton
-                    variant="ghost"
-                    label={t('preset.saveCurrent')}
-                    class="h-6 px-1.5"
-                    testID="preset-add-phone"
-                    disabled={!form().phone.trim()}
-                    onPress={() => void saveAsPreset('phone', form().phone)}
-                  />
-                }
+                action={presetSaveAction('phone', 'preset-add-phone')}
               >
                 <TextField
                   value={form().phone}
@@ -322,21 +387,6 @@ export function EntryEditor(props: { state: EntryEditorState }) {
               <PresetPicker type="phone" onPick={(id) => applyPreset('phone', id, form)} />
             </View>
           </View>
-
-          <Field label={t('entry.url')}>
-            <TextField
-              value={form().url ?? ''}
-              onChange={(value) =>
-                form.update((current) => ({
-                  ...current,
-                  url: value.trim() ? value : null,
-                }))
-              }
-              placeholder="https://"
-              autoComplete="url"
-              accessibilityLabel={t('entry.url')}
-            />
-          </Field>
 
           <View class="gap-2">
             <View class="flex-row items-center justify-between">
@@ -395,13 +445,6 @@ export function EntryEditor(props: { state: EntryEditorState }) {
               </View>
             </If>
           </View>
-
-          <SwitchField
-            label={t('entry.star')}
-            hint={t('entry.starredHint')}
-            checked={form().favorite}
-            onChange={(checked) => form.update((current) => ({ ...current, favorite: checked }))}
-          />
 
           <If when={error()}>
             <View class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2">

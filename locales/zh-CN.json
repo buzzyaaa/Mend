@@ -225,6 +225,7 @@
       "password": "常用密码"
     },
     "invalid": "预设值不能为空。",
+    "duplicate": "同类型的预设值已存在，说明不同也算重复。",
     "saveCurrent": "存为预设"
   },
   "trash": {

@@ -1,0 +1,126 @@
+name: Set up NSH
+description: >-
+  复用缓存的 NSH 工具链；缓存未命中时带重试安装。官方 install.sh / install.ps1
+  只尝试一次下载，GitHub Release CDN 偶发 618（jwt:expired）会让整个 job 直接失败。
+
+inputs:
+  version:
+    description: 'NSH release tag, e.g. v0.7.2'
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Normalize version
+      id: version
+      shell: bash
+      run: |
+        v="${{ inputs.version }}"
+        echo "number=${v#v}" >> "$GITHUB_OUTPUT"
+
+    # 安装目录固定在 runner.temp，三平台用同一个缓存 key 形状。
+    # nsh 根据自身 bin/ 目录定位 runtime/，所以整个目录要作为整体缓存。
+    - name: Restore NSH from cache
+      id: nsh-cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ${{ runner.temp }}/nsh
+          ~/.local/bin/nsh
+        key: nsh-${{ inputs.version }}-${{ runner.os }}-${{ runner.arch }}
+
+    - name: Install NSH (Unix)
+      if: steps.nsh-cache.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      shell: bash
+      run: |
+        set -euo pipefail
+        export NSH_VERSION='${{ inputs.version }}'
+        export NSH_INSTALL_DIR="${RUNNER_TEMP}/nsh"
+        script="${RUNNER_TEMP}/nsh-install.sh"
+
+        # 安装脚本本身也重试：618 是 GitHub Release CDN 的临时错误，
+        # 裸 curl -fsSL 失败一次就会中断整条流水线。
+        for attempt in 1 2 3 4 5; do
+          if curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
+              https://nsh.dev/install.sh -o "$script"; then
+            break
+          fi
+          [ "$attempt" -eq 5 ] && exit 1
+          sleep 3
+        done
+
+        # 整个安装（含发布包与 .sha256 下载）重试；脚本会替换整个目录，
+        # 重跑是安全的，校验和仍由官方脚本负责。
+        for attempt in 1 2 3 4 5; do
+          if sh "$script"; then
+            break
+          fi
+          echo "nsh install failed (attempt $attempt), retrying..." >&2
+          [ "$attempt" -eq 5 ] && exit 1
+          sleep 3
+        done
+
+    - name: Install NSH (Windows)
+      if: steps.nsh-cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $env:NSH_VERSION = '${{ inputs.version }}'
+        $env:NSH_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'nsh'
+        $script = Join-Path $env:RUNNER_TEMP 'nsh-install.ps1'
+
+        for ($i = 1; $i -le 5; $i++) {
+          try {
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://nsh.dev/install.ps1' -OutFile $script
+            break
+          } catch {
+            if ($i -eq 5) { throw }
+            Start-Sleep -Seconds 3
+          }
+        }
+        for ($i = 1; $i -le 5; $i++) {
+          try {
+            & $script
+            break
+          } catch {
+            Write-Warning "nsh install failed (attempt $i): $_"
+            if ($i -eq 5) { throw }
+            Start-Sleep -Seconds 3
+          }
+        }
+        if (-not (Test-Path (Join-Path $env:NSH_INSTALL_DIR 'bin\nsh.exe'))) {
+          throw "nsh.exe not found under $env:NSH_INSTALL_DIR"
+        }
+
+    - name: Add NSH to PATH (Unix)
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        set -euo pipefail
+        bin="${RUNNER_TEMP}/nsh/bin"
+        if [ ! -x "$bin/nsh" ]; then
+          echo "::error::nsh binary missing under $bin"
+          exit 1
+        fi
+        echo "$bin" >> "$GITHUB_PATH"
+        actual="$("$bin/nsh" --version)"
+        echo "Installed $actual"
+        case "$actual" in
+          *'${{ steps.version.outputs.number }}'*) ;;
+          *) echo "::error::NSH version mismatch: expected ${{ steps.version.outputs.number }}, got $actual"; exit 1 ;;
+        esac
+
+    - name: Add NSH to PATH (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $bin = Join-Path $env:RUNNER_TEMP 'nsh\bin'
+        $exe = Join-Path $bin 'nsh.exe'
+        if (-not (Test-Path $exe)) { throw "nsh.exe not found under $bin" }
+        Add-Content -Path $env:GITHUB_PATH -Value $bin
+        $actual = (& $exe --version | Out-String).Trim()
+        Write-Host "Installed $actual"
+        if ($actual -notmatch [regex]::Escape('${{ steps.version.outputs.number }}')) {
+          throw "NSH version mismatch: expected ${{ steps.version.outputs.number }}, got $actual"
+        }

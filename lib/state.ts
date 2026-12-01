@@ -982,6 +982,22 @@ export async function reorderCategories(ids: string[]): Promise<void> {
 // Presets
 // ---------------------------------------------------------------------------
 
+/** 同类预设按 trim 后的值去重；说明文字不参与比较。
+ *  `exceptId` 用于行内编辑时排除自己。 */
+export function findPresetByValue(
+  fieldType: string,
+  raw: string,
+  exceptId?: string,
+): Preset | null {
+  const value = raw.trim()
+  if (!value) return null
+  return (
+    presets().find(
+      (item) => item.fieldType === fieldType && item.value.trim() === value && item.id !== exceptId,
+    ) ?? null
+  )
+}
+
 export async function savePreset(input: PresetInput, id: string | null): Promise<Preset | null> {
   try {
     const preset = id ? await native.updatePreset(id, input) : await native.createPreset(input)

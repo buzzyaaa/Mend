@@ -7,6 +7,18 @@
 
 ## [Unreleased]
 
+## [0.6.16] - 2026-12-01
+
+#### Added
+- **CI/发布流水线缓存与重试**：新增 `.github/actions/setup-nsh` 与 `setup-rust-cache` 两个复合 Action。NSH 按版本 + 系统 + 架构缓存到 `runner.temp/nsh`，未命中时对安装脚本与发布包下载各重试 5 次（应对 GitHub Release CDN 偶发 618），安装后校验版本；Cargo 把三套工作区的 `CARGO_TARGET_DIR` 统一到 `runner.temp/mend-cargo-target` 并缓存 registry，key 含锁文件哈希、`nsh.json` 与 `NSH_VERSION`。
+
+#### Changed
+- **预设值按「类型 + 值」去重**：说明文字不同不再算新预设；新增/编辑预设时会拦截重复值，旧库中已存在的重复项在解锁读取时自动清理。编辑条目字段旁的「存为预设」按钮在输入停止 300ms 后才判断可用性：可用时显示蓝色文字（无底色），值为空或同类已有时灰色禁用；按钮始终占位，不再显隐跳动。对应类型的「选择预设」若一条预设都没有，则置灰禁用，点不开空菜单。
+- **编辑条目表单布局**：网址输入框移到标题下方、分类上方；星标与分类放在同一行、各占一半宽度，两栏的标签行与输入行分别对齐，星标的开关放在提示文字左侧；字段小标题旁的「存为预设」按钮高度与小标题一致。
+
+#### Fixed
+- **`npm run dev` 与正式包共用数据与配置**：开发宿主的 `process.dataDir` 与打包版同为 `%APPDATA%\com.mend.app`，此前 `resolve_data_dir` 先采信这个目录，`MEND_DATA_DIR` 只在 headless 时才生效，于是调试时很容易直接打开/改写正式库。现在分三层隔离：`MEND_DATA_DIR` / `MEND_DEV_DATA_DIR` 成为硬覆盖并优先于宿主目录（覆盖生效时不再走兜底候选，避免静默落到 `LocalLow\com.mend.app` 里的正式库旧副本）；`scripts/dev.mjs` 注入 `MEND_DATA_DIR` 并把子进程 `APPDATA` 指到 `<仓库>\.tmp\dev-appdata`，宿主自己的 `storage.json`（窗口边界）、日志、更新包也不再写正式目录；开机自启的登录项在隔离模式下由 `service::isolated()` 直接跳过，不会把正式版的自启换成开发宿主。
+
 ## [0.6.15] - 2026-12-01
 
 #### Added

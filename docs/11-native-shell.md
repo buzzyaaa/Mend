@@ -61,6 +61,12 @@ SQLite 单文件（应用层字段加密）
 - 数据库仍为 `mend.db`，直接打开旧库；无需迁移向导。
 - 旧 `.mendbak` 备份不再有 UI 入口；库文件格式（schema v4）未变，旧数据直接可用。
 - 手机端由宿主提供 `process.dataDir`；若平台不提供目录，`Vault.init` 返回明确错误而不是静默新建库。
+- **数据目录优先级**（`resolve_data_dir`）：`MEND_DATA_DIR`（历史别名 `MEND_DEV_DATA_DIR`）> 宿主的 `process.dataDir` > `data_dir()`。环境变量是**硬覆盖**，一旦设置就只认它，不再走兜底候选（见 §4.2），避免"指定了隔离库却静默落到别处"。
+- **开发隔离（`npm run dev`）**：`process.dataDir` 在正式包与 `nsh dev` 里是同一个 `%APPDATA%\com.mend.app`，所以开发隔离分三层，缺一层就会漏：
+  1. 数据目录 —— `scripts/dev.mjs` 注入 `MEND_DATA_DIR=<仓库>\.tmp\dev-appdata\com.mend.app`（原生 `init` 里的 `env_data_dir_override` 优先采信）：库文件、`preferences.json`、device key、`updates/`。
+  2. 宿主自身状态 —— 窗口边界（`nsh.window:main`）、nsh Storage（`storage.json`）、日志、更新包都写在宿主数据目录里，只改 `MEND_DATA_DIR` 拦不住；Windows 上把子进程的 `APPDATA` 指到 `<仓库>\.tmp\dev-appdata`（Linux 用 `XDG_DATA_HOME`），整棵应用目录随之搬过去（已实测：dev 的 `storage.json`（1102×752 的开发窗口边界）/`mend.db`/`preferences.json`/device key 全落在 `.tmp\dev-appdata\com.mend.app`，正式目录没有新增文件；`NSH_DEV_APP_DIR` 无效，那是给移动端模拟器用的）。macOS 的路径挂在 `HOME` 下，改 `HOME` 会连 cargo/git 一起搬，因此只做第 1、3 层。
+  3. 整机共享副作用 —— 开机自启的登录项名字固定（Windows `HKCU\...\Run` 的 `Mend`），开发宿主写它就会顶掉正式版的自启；`service::isolated()`（= 数据目录被环境变量覆盖）为真时 `autostart` 的读与写都是空操作。
+  三者都落在 `.gitignore` 的 `/.tmp/` 里；`npm run dev:raw` 同样注入（只跳过进程/会话清理）。
 - **写权限自检**：`Vault.init` 在打开 SQLite 之前先探测数据目录与已存在库文件的写权限；不可写时返回 `db_readonly|...`（消息含路径），UI 按 `lib/errors.ts` 映射为中英文操作指引，不把 SQLite 底层的 `readonly` / `cannot open` 错误直接抛给用户。
 - **不静默换库**：数据目录不可写时只报错，不回退到别的位置新建库。密码管理器静默换库会让人误判为数据丢失，比启动失败更危险。
 - **验收口径**：首次启动（无库）、已有库启动、锁定/解锁、条目写入都必须在**真实应用数据目录**下验证；`MEND_DATA_DIR` 隔离的测试库只覆盖逻辑，不能替代真实目录的写权限验证。
@@ -80,7 +86,7 @@ SQLite 单文件（应用层字段加密）
 
 `nsh dev` 宿主等场景下进程以**低完整性级别**运行，只能写 `%LOCALAPPDATA%`…/`LocalLow`（`AppData\LocalLow\com.mend.app`），用户随手选的"桌面""文档"会被 `ACCESS_DENIED` 拒绝。因此：
 
-- 数据目录有一串兜底候选（见 `candidate_data_dirs`），按"真写一个探针文件"逐个验证。
+- 数据目录有一串兜底候选（见 `candidate_data_dirs`），按"真写一个探针文件"逐个验证。**例外**：显式设置了 `MEND_DATA_DIR` 时不再兜底，只认这一个；不可写就报 `db_readonly` 并给出路径。否则开发机上一旦隔离目录不可写，就会静默回落到 `LocalLow\com.mend.app` —— 那里往往躺着正式库的旧副本和指向它的 `vault-location.json`，隔离库反而变成"另一座正式库"。
 - 选库文件时同样先探针（`probe_writable`）：所在目录/文件不可写时返回 `export_dir` 码（文案 `vault.dirUnwritable`），直接告诉用户换一个文件夹，而不是先把指针改过去再在打开时炸掉。
 - 打包版（正常完整性）不受此限，可以把库文件放在任意用户目录。
 

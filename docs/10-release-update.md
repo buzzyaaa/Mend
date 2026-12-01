@@ -53,6 +53,13 @@ nsh certify --root keys/root.secret --key keys/release.pub \
 - `native-check`：`cargo check --manifest-path native/Cargo.toml`。
 - `app-check`：安装 nsh，`nsh check .` 与 `nsh test .`。
 
+**CI 加速约定**：`ci.yml` 与 `release.yml` 统一使用两个本地复合 action：
+
+- `.github/actions/setup-nsh`：把 NSH 安装到 `${{ runner.temp }}/nsh`，按 `NSH_VERSION + OS + 架构` 缓存；缓存命中直接复用，不再下载。缓存未命中时对安装脚本与发布包下载各重试 5 次，规避 GitHub Release CDN 偶发 `618 jwt:expired`（官方 `install.sh` / `install.ps1` 用裸 `curl` / `Invoke-WebRequest`，失败一次就中断 workflow）。安装后校验 `nsh --version` 与锁定的外壳版本一致。
+- `.github/actions/setup-rust-cache`：把 `CARGO_TARGET_DIR` 统一到 `${{ runner.temp }}/mend-cargo-target` 并缓存 cargo registry；`nsh` 生成的 `.nsh/rust` 宿主、`native`、`core` 三套工作区共用同一 target，避免每次构建/发布重新编译同一批依赖。缓存 key 含锁文件哈希、`nsh.json` 与 `NSH_VERSION`，升级外壳自动失效。
+
+不使用第三方 GitHub 镜像作为 CI 默认源：runner 到 GitHub 本身很快，镜像只把偶发故障换成另一处不稳定源，且校验和也来自镜像时没有完整性收益。也不为 CI 引入 Docker 镜像——容器只能覆盖 Linux job，Windows/macOS 仍需原生安装，镜像维护成本高于缓存收益。
+
 ## 5. 发布流程（`release.yml`）
 
 打 `v*` tag 或手动触发：

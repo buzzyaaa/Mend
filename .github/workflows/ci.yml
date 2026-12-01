@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-rust-cache
       - name: Run core tests
         run: cargo test --manifest-path core/Cargo.toml
 
@@ -29,6 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-rust-cache
       - name: Check the nsh native module
         run: cargo check --manifest-path native/Cargo.toml
 
@@ -40,10 +42,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install NSH
-        run: curl -fsSL https://nsh.dev/install.sh | sh
-      - name: Add NSH to PATH
-        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup-rust-cache
+      - name: Set up NSH
+        uses: ./.github/actions/setup-nsh
+        with:
+          version: ${{ env.NSH_VERSION }}
       - name: Type check
         run: nsh check .
       - name: Headless UI test

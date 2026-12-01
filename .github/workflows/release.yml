@@ -49,21 +49,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-rust-cache
 
-      # Windows 安装必须用 pwsh 直接执行：若写在 bash 的 -Command 双引号里，
-      # Git Bash 会先把 $env:GITHUB_PATH 展开成 :GITHUB_PATH，PowerShell 会把它
-      # 当成备用数据流而报 "Could not open the alternate data stream"。
-      - name: Install NSH (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          irm https://nsh.dev/install.ps1 | iex
-          $nshBin = Join-Path $env:LOCALAPPDATA 'nsh\bin'
-          if (-not (Test-Path (Join-Path $nshBin 'nsh.exe'))) {
-            throw "nsh.exe not found under $nshBin"
-          }
-          Add-Content -Path $env:GITHUB_PATH -Value $nshBin
-          Write-Host "nsh bin: $nshBin"
+      # NSH 安装走复合 action：缓存命中直接复用，未命中则带重试安装，
+      # 避免 GitHub Release CDN 偶发 618 让整个发布流水线失败。
+      - name: Set up NSH
+        uses: ./.github/actions/setup-nsh
+        with:
+          version: ${{ env.NSH_VERSION }}
 
       # nsh package 会生成 Inno Setup 脚本并「在检测到 ISCC.exe 时」编译出
       # Mend-setup.exe（当前用户级安装器，双击可原地覆盖升级）。runner 镜像
@@ -90,13 +83,6 @@ jobs:
             Add-Content -Path $env:GITHUB_PATH -Value $dir
           }
           (Get-Command ISCC.exe).Source
-
-      - name: Install NSH (Linux / macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: |
-          curl -fsSL https://nsh.dev/install.sh | sh
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Install Linux build dependencies
         if: matrix.target == 'linux'
@@ -285,15 +271,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Install NSH
-        shell: pwsh
-        run: |
-          irm https://nsh.dev/install.ps1 | iex
-          $nshBin = Join-Path $env:LOCALAPPDATA 'nsh\bin'
-          if (-not (Test-Path (Join-Path $nshBin 'nsh.exe'))) {
-            throw "nsh.exe not found under $nshBin"
-          }
-          Add-Content -Path $env:GITHUB_PATH -Value $nshBin
+      - name: Set up NSH
+        uses: ./.github/actions/setup-nsh
+        with:
+          version: ${{ env.NSH_VERSION }}
 
       - name: Write release signing secret
         shell: bash
@@ -342,9 +323,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install NSH
-        run: curl -fsSL https://nsh.dev/install.sh | sh
-      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Set up NSH
+        uses: ./.github/actions/setup-nsh
+        with:
+          version: ${{ env.NSH_VERSION }}
 
       - name: Download all artifacts
         uses: actions/download-artifact@v4

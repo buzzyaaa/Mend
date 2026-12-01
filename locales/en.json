@@ -225,6 +225,7 @@
       "password": "Common password"
     },
     "invalid": "Preset value is required.",
+    "duplicate": "A preset with this value already exists in this type; notes do not make it unique.",
     "saveCurrent": "Save as preset"
   },
   "trash": {

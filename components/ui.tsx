@@ -20,7 +20,7 @@ import { touchActivity } from '../lib/state'
 import { Icon, type IconName } from './Icon'
 import { ToastHost } from './ToastHost'
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-ghost'
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'primary-ghost' | 'danger' | 'danger-ghost'
 
 const BUTTON_CLASS: Record<ButtonVariant, string> = {
   primary:
@@ -32,6 +32,10 @@ const BUTTON_CLASS: Record<ButtonVariant, string> = {
   ghost:
     'h-8 flex-row items-center justify-center gap-1.5 rounded-md px-2.5 text-foreground ' +
     'transition hover:bg-accent active:opacity-75 disabled:opacity-45',
+  /** 无底色、仅用主色文字的轻量按钮，适合字段标签旁的次要操作。 */
+  'primary-ghost':
+    'h-8 flex-row items-center justify-center gap-1.5 rounded-md px-2.5 text-primary ' +
+    'transition hover:opacity-75 active:opacity-60 disabled:opacity-45',
   danger:
     'h-8 flex-row items-center justify-center gap-1.5 rounded-md bg-destructive px-2.5 ' +
     'text-white transition hover:opacity-90 active:opacity-75 disabled:opacity-45',
@@ -130,11 +134,13 @@ export function ActionButton(props: {
             color={
               variant === 'primary'
                 ? token('primary-foreground')
-                : variant === 'danger'
-                  ? '#ffffff'
-                  : variant === 'danger-ghost'
-                    ? token('destructive')
-                    : token('foreground')
+                : variant === 'primary-ghost'
+                  ? token('primary')
+                  : variant === 'danger'
+                    ? '#ffffff'
+                    : variant === 'danger-ghost'
+                      ? token('destructive')
+                      : token('foreground')
             }
           />
         ) : null}
@@ -143,11 +149,13 @@ export function ActionButton(props: {
             class={
               variant === 'primary'
                 ? 'text-xs font-medium text-primary-foreground'
-                : variant === 'danger'
-                  ? 'text-xs font-medium text-white'
-                  : variant === 'danger-ghost'
-                    ? 'text-xs font-medium text-destructive'
-                    : 'text-xs font-medium text-foreground'
+                : variant === 'primary-ghost'
+                  ? 'text-xs font-medium text-primary'
+                  : variant === 'danger'
+                    ? 'text-xs font-medium text-white'
+                    : variant === 'danger-ghost'
+                      ? 'text-xs font-medium text-destructive'
+                      : 'text-xs font-medium text-foreground'
             }
           >
             {props.label}

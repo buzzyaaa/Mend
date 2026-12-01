@@ -17,8 +17,9 @@ use std::{
 
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use mend_core::{
+    crypto::DEK_LEN,
     db,
-    db::{Connection, EntryRowEnc},
+    db::{Connection, EntryRowEnc, PresetRowEnc},
     entries, generator, presets,
     session::Session,
     vault,
@@ -85,15 +86,16 @@ fn backend() -> Result<MutexGuard<'static, Backend>, String> {
 /// Resolve the app data directory. `nsh` gives `<data dir>/<app id>`, which on
 /// Windows is `%APPDATA%\\com.mend.app` — the same directory the previous
 /// Tauri build used, so an existing `mend.db` opens without migration.
+///
+/// 不在这里处理 `MEND_DATA_DIR`：显式参数（单测直接调 `init_sync`）必须说到做到。
+/// 开发/调试的目录覆盖由 `init`（应用唯一入口）先取 `env_data_dir_override()`，
+/// 详见 `env_data_dir_override` 的注释。
 fn resolve_data_dir(provided: Option<String>) -> Result<PathBuf, String> {
     if let Some(dir) = provided
         .as_deref()
         .map(str::trim)
         .filter(|dir| !dir.is_empty())
     {
-        return Ok(PathBuf::from(dir));
-    }
-    if let Some(dir) = std::env::var_os("MEND_DATA_DIR").filter(|dir| !dir.is_empty()) {
         return Ok(PathBuf::from(dir));
     }
     if let Some(dir) = data_dir() {
@@ -103,6 +105,31 @@ fn resolve_data_dir(provided: Option<String>) -> Result<PathBuf, String> {
         "vault",
         "无法定位应用数据目录：当前平台没有为用户文件提供目录",
     ))
+}
+
+/// 当前进程是否运行在「隔离数据目录」下（开发/调试，`MEND_DATA_DIR` 等指定）。
+///
+/// 凡是**落在整机共享位置**的副作用（开机自启的登录项之类）都要先问这一句：
+/// 开发宿主不能改正式版的这些状态。库文件、偏好、更新状态本身已经跟着数据目录
+/// 走了，不需要额外判断。
+pub fn isolated() -> bool {
+    env_data_dir_override().is_some()
+}
+
+/// 开发者/测试用的数据目录覆盖：`MEND_DATA_DIR`（测试与调试约定）或历史别名
+/// `MEND_DEV_DATA_DIR`，任一个非空即视为「显式指定」。
+///
+/// 为什么要在 `init` 里先看它：宿主给的 `process.dataDir` 在正式包与 `nsh dev`
+/// 里是同一个 `%APPDATA%\com.mend.app`，先采信它就等于让开发窗口读写正式库，
+/// `MEND_DATA_DIR` 也就只在 headless（没有 `dataDir`）时才有机会生效。
+fn env_data_dir_override() -> Option<PathBuf> {
+    ["MEND_DATA_DIR", "MEND_DEV_DATA_DIR"]
+        .iter()
+        .find_map(|name| {
+            std::env::var_os(name)
+                .filter(|dir| !dir.is_empty())
+                .map(PathBuf::from)
+        })
 }
 
 /// Make sure the data directory and the database file can actually be written
@@ -156,12 +183,19 @@ fn ensure_writable_data_dir(dir: &Path, db_path: &Path) -> Result<(), String> {
 /// 兜底顺序（dev 场景下最关键的是 `LocalLow`，它是 Low 完整性进程唯一能稳定
 /// 写入的位置）：
 ///   1. nsh 数据目录（发布版可写，直接用）
-///   2. `MEND_DEV_DATA_DIR`（可选，显式指定时优先，便于测试/调试用隔离库）
-///   3. `LocalLow\\com.mend.app` —— Low 完整性 dev 宿主的可写目录
-///   4. `%LOCALAPPDATA%\\com.mend.app`
-///   5. `%USERPROFILE%\\.mend`
-///   6. `%TEMP%\\com.mend.app`
-fn candidate_data_dirs(primary: &Path) -> Vec<PathBuf> {
+///   2. `LocalLow\\com.mend.app` —— Low 完整性 dev 宿主的可写目录
+///   3. `%LOCALAPPDATA%\\com.mend.app`
+///   4. `%USERPROFILE%\\.mend`
+///   5. `%TEMP%\\com.mend.app`
+///
+/// 例外：`primary` 就是环境变量显式指定的目录时（`explicit`）**只认那一个**，
+/// 不再兜底。否则开发机上一旦指定目录不可写，就会静默落到 `LocalLow\com.mend.app`
+/// 之类的位置——那里往往留着正式库的旧副本和指向它的 `vault-location.json`，
+/// 「隔离库」反而变成另一座正式库的副本。显式指定就该失败得响亮。
+fn candidate_data_dirs(primary: &Path, explicit: bool) -> Vec<PathBuf> {
+    if explicit {
+        return vec![primary.to_path_buf()];
+    }
     let mut dirs: Vec<PathBuf> = vec![primary.to_path_buf()];
     let mut push = |candidate: Option<PathBuf>| {
         if let Some(candidate) = candidate {
@@ -170,11 +204,6 @@ fn candidate_data_dirs(primary: &Path) -> Vec<PathBuf> {
             }
         }
     };
-    // 可选的开发者数据目录：显式指定时**优先于** Low 完整性兜底目录，
-    // 这样测试/调试用 `MEND_DEV_DATA_DIR` 就能拿到一个干净隔离的库。
-    if let Some(value) = std::env::var_os("MEND_DEV_DATA_DIR").filter(|value| !value.is_empty()) {
-        push(Some(PathBuf::from(value)));
-    }
     // Low 完整性 dev 宿主的兜底：Windows 为低完整性进程预留的可写目录。
     push(local_low_dir());
     if let Some(value) = std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty()) {
@@ -498,7 +527,11 @@ fn join_error(err: impl std::fmt::Display) -> String {
 
 pub fn init_sync(data_dir: Option<String>) -> Result<VaultStatus, String> {
     let primary = resolve_data_dir(data_dir)?;
-    let candidates = candidate_data_dirs(&primary);
+    // 显式指定的目录就是唯一候选：不可写时报错而不是悄悄换到别的目录（见
+    // candidate_data_dirs 的注释）。判断标准是「这次要用的目录正是环境变量指的
+    // 那一个」，所以单测直接传自己临时目录时仍按老规则兜底。
+    let explicit = env_data_dir_override().is_some_and(|dir| dir == primary);
+    let candidates = candidate_data_dirs(&primary, explicit);
 
     // 依次探测候选目录，使用第一个真正可写的；配置目录不可写时回退并把已有
     // 保险库迁移过去。全部不可写才给出带每个候选失败明细的诊断信息。
@@ -1377,15 +1410,62 @@ fn preset_view(row: presets::PresetView) -> Preset {
     }
 }
 
+/// 解密后的预设行：同时保留密文行（删重复要用）与明文视图（比较要用）。
+fn preset_pairs(
+    conn: &Connection,
+    dek: &[u8; DEK_LEN],
+) -> Result<Vec<(PresetRowEnc, presets::PresetView)>, String> {
+    let rows = db::list_presets(conn).map_err(domain)?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let view = presets::decrypt_row(dek, &row).map_err(domain)?;
+        out.push((row, view));
+    }
+    Ok(out)
+}
+
+/// 去重键只看「字段类型 + 值（trim 后）」，完全忽略说明文字。
+fn preset_key(field_type: &str, value: &str) -> (String, String) {
+    (field_type.to_string(), value.trim().to_string())
+}
+
+/// 在创建/更新前找同类型的重复值；`except_id` 用于把正在编辑的那条排除掉。
+fn duplicate_preset_id(
+    pairs: &[(PresetRowEnc, presets::PresetView)],
+    field_type: &str,
+    value: &str,
+    except_id: Option<&str>,
+) -> Option<String> {
+    let key = preset_key(field_type, value);
+    pairs.iter().find_map(|(row, view)| {
+        if except_id == Some(row.id.as_str()) {
+            return None;
+        }
+        (preset_key(&view.field_type, &view.value) == key).then(|| row.id.clone())
+    })
+}
+
 fn list_presets_sync() -> Result<Vec<Preset>, String> {
     let backend = backend()?;
     let session = require_session(&backend)?;
-    let rows = db::list_presets(require_conn(&backend)?).map_err(domain)?;
-    let mut out = Vec::with_capacity(rows.len());
-    for row in &rows {
-        out.push(preset_view(
-            presets::decrypt_row(&session.dek, row).map_err(domain)?,
-        ));
+    let conn = require_conn(&backend)?;
+    let pairs = preset_pairs(conn, &session.dek)?;
+
+    // 老库里可能有同类型同值的重复预设（说明不同也算重复）。读取时顺手清理：
+    // db::list_presets 按 field_type + sort_order 排，保留第一条即可，
+    // 删除只影响重复的密文行，不重写任何保留行的 AAD。
+    let mut seen = HashSet::new();
+    let mut duplicates = Vec::new();
+    let mut out = Vec::with_capacity(pairs.len());
+    for (row, view) in pairs {
+        if seen.insert(preset_key(&view.field_type, &view.value)) {
+            out.push(preset_view(view));
+        } else {
+            duplicates.push(row.id);
+        }
+    }
+    for id in duplicates {
+        db::delete_preset(conn, &id).map_err(domain)?;
     }
     Ok(out)
 }
@@ -1394,16 +1474,21 @@ fn create_preset_sync(input: PresetInput) -> Result<Preset, String> {
     let backend = backend()?;
     let session = require_session(&backend)?;
     let conn = require_conn(&backend)?;
+    let input = preset_input(input);
+
+    // 同类型同值已存在时直接返回原预设：说明文字不同不构成新预设。
+    // UI 侧也会在输入停止 300ms 后隐藏「存为预设」，这里是数据层兜底。
+    let pairs = preset_pairs(conn, &session.dek)?;
+    if let Some(id) = duplicate_preset_id(&pairs, &input.field_type, &input.value, None) {
+        if let Some((_, view)) = pairs.iter().find(|(row, _)| row.id == id) {
+            return Ok(preset_view(view.clone()));
+        }
+    }
+
     let id = Uuid::new_v4().to_string();
     let sort_order = db::next_preset_sort(conn).map_err(domain)?;
-    let row = presets::encrypt_input(
-        &session.dek,
-        &id,
-        &preset_input(input),
-        sort_order,
-        db::now_ms(),
-    )
-    .map_err(domain)?;
+    let row =
+        presets::encrypt_input(&session.dek, &id, &input, sort_order, db::now_ms()).map_err(domain)?;
     db::insert_preset(conn, &row).map_err(domain)?;
     presets::decrypt_row(&session.dek, &row)
         .map(preset_view)
@@ -1414,15 +1499,25 @@ fn update_preset_sync(id: String, input: PresetInput) -> Result<Preset, String> 
     let backend = backend()?;
     let session = require_session(&backend)?;
     let conn = require_conn(&backend)?;
-    let existing = db::list_presets(conn)
-        .map_err(domain)?
-        .into_iter()
-        .find(|row| row.id == id)
+    let pairs = preset_pairs(conn, &session.dek)?;
+    let existing = pairs
+        .iter()
+        .find(|(row, _)| row.id == id)
+        .map(|(row, _)| row.clone())
         .ok_or_else(|| coded("not_found", format!("预设 {id}")))?;
+    let input = preset_input(input);
+
+    // 编辑成已存在的值时，保留正在编辑的这条，删掉旧的那条重复项。
+    if let Some(duplicate) =
+        duplicate_preset_id(&pairs, &input.field_type, &input.value, Some(&id))
+    {
+        db::delete_preset(conn, &duplicate).map_err(domain)?;
+    }
+
     let row = presets::encrypt_input(
         &session.dek,
         &id,
-        &preset_input(input),
+        &input,
         existing.sort_order,
         existing.created_at,
     )
@@ -1703,7 +1798,13 @@ fn clear_site_icons_sync() -> Result<u64, String> {
 pub async fn init(data_dir: Option<String>) -> Result<VaultStatus, String> {
     // 系统代理 → 环境变量：必须在任何 fetch（检查更新）之前，见 system_proxy 模块注释。
     crate::system_proxy::apply();
-    let resolved = resolve_data_dir(data_dir)?;
+    // 环境变量（开发/调试隔离库）先于宿主目录：`process.dataDir` 在正式包与
+    // `nsh dev` 里是同一个 `%APPDATA%\com.mend.app`，先采信它就等于让开发窗口
+    // 读写正式库，`MEND_DATA_DIR` 也就只在 headless 时才有机会生效。
+    let resolved = match env_data_dir_override() {
+        Some(dir) => dir,
+        None => resolve_data_dir(data_dir)?,
+    };
     init_sync(Some(resolved.display().to_string()))
 }
 
@@ -2051,7 +2152,41 @@ mod tests {
             },
         )
         .unwrap();
-        delete_preset_sync(preset.id.clone()).unwrap();
+
+        // 预设去重：同类型同值、说明不同仍算重复，创建直接返回已有那条。
+        let duplicate = create_preset_sync(PresetInput {
+            field_type: "email".into(),
+            label: "Another note".into(),
+            value: "  octocat+2@example.com  ".into(),
+        })
+        .unwrap();
+        assert_eq!(duplicate.id, preset.id);
+        assert_eq!(list_presets_sync().unwrap().len(), 1);
+
+        // 不同类型同值不算重复。
+        let other = create_preset_sync(PresetInput {
+            field_type: "username".into(),
+            label: "".into(),
+            value: "octocat+2@example.com".into(),
+        })
+        .unwrap();
+        assert_eq!(list_presets_sync().unwrap().len(), 2);
+
+        // 编辑成已存在的值：保留正在编辑的这条，删掉旧重复项。
+        let merged = update_preset_sync(
+            other.id.clone(),
+            PresetInput {
+                field_type: "email".into(),
+                label: "Merged".into(),
+                value: "octocat+2@example.com".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(merged.id, other.id);
+        let list = list_presets_sync().unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].id, other.id);
+        delete_preset_sync(list[0].id.clone()).unwrap();
 
         let generated = generate_password_sync(GeneratorOptions {
             length: 20,
