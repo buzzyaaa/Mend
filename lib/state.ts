@@ -58,6 +58,20 @@ export const sortBy = signal<SortMode>('updated')
 
 /** 解锁后的主页面：左侧图标栏在密码列表、预设值与设置页之间切换。 */
 export const activePage = signal<'entries' | 'presets' | 'settings'>('entries')
+
+/** 从其它页面跳到设置页的指定分区。每次请求用新对象，consumed 防止重复滚动。 */
+export type SettingsSection = 'appearance' | 'security' | 'vault' | 'icons' | 'update'
+export interface SettingsSectionRequest {
+  section: SettingsSection
+  consumed: boolean
+}
+export const settingsSectionRequest = signal<SettingsSectionRequest | null>(null)
+
+/** 切到设置页并请求滚动到某个分区；设置页挂载后消费一次。 */
+export function openSettingsSection(section: SettingsSection): void {
+  settingsSectionRequest.set({ section, consumed: false })
+  activePage.set('settings')
+}
 /** 列表直接展示的敏感字段。只在解锁期间驻留内存，锁定即清空。
  *  只解密「已加载窗口」内的条目：滚动到底部时再增量解密下一批，
  *  避免上万条一次性解密把引擎线程卡住。 */

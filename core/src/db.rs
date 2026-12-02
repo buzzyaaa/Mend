@@ -412,17 +412,29 @@ pub fn rename_category(
     Ok(())
 }
 
-/// 分类颜色校验：仅接受 `#RRGGBB`（大小写不敏感），统一存大写；空值表示无色。
-/// 实现等价于正则 `^#[0-9A-Fa-f]{6}$`，不引入 regex 依赖（等价手写判定）。
+/// 分类颜色校验：接受 `#RRGGBB` 或带透明度的 `#RRGGBBAA`（大小写不敏感），统一存大写；
+/// 不透明（alpha 为 `FF`）时收敛成 `#RRGGBB`；空值表示无色。
+/// 实现等价于正则 `^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$`，不引入 regex 依赖。
 pub fn validate_category_color(color: &Option<String>) -> MendResult<Option<String>> {
     match color.as_deref().map(str::trim) {
         None | Some("") => Ok(None),
         Some(value) => {
             let body = value.strip_prefix('#').unwrap_or("");
-            if value.len() == 7 && body.len() == 6 && body.chars().all(|c| c.is_ascii_hexdigit()) {
-                Ok(Some(value.to_ascii_uppercase()))
+            let digits = body.len();
+            if value.starts_with('#')
+                && (digits == 6 || digits == 8)
+                && body.chars().all(|c| c.is_ascii_hexdigit())
+            {
+                let upper = value.to_ascii_uppercase();
+                if digits == 8 && upper.ends_with("FF") {
+                    Ok(Some(upper[..7].to_string()))
+                } else {
+                    Ok(Some(upper))
+                }
             } else {
-                Err(MendError::Vault("分类颜色格式应为 #RRGGBB".into()))
+                Err(MendError::Vault(
+                    "分类颜色格式应为 #RRGGBB 或 #RRGGBBAA".into(),
+                ))
             }
         }
     }
@@ -1677,12 +1689,34 @@ mod tests {
                 .as_deref(),
             Some("#FFFFFF")
         );
+        // 合法：带透明度 #RRGGBBAA，原样保留 alpha
+        assert_eq!(
+            validate_category_color(&Some("#a1b2c380".into()))
+                .unwrap()
+                .as_deref(),
+            Some("#A1B2C380")
+        );
+        // 完全不透明时收敛成 6 位
+        assert_eq!(
+            validate_category_color(&Some("#a1b2c3ff".into()))
+                .unwrap()
+                .as_deref(),
+            Some("#A1B2C3")
+        );
         // 空值 / 空白串：无色
         assert_eq!(validate_category_color(&None).unwrap(), None);
         assert_eq!(validate_category_color(&Some("   ".into())).unwrap(), None);
         // 非法格式
         for bad in [
-            "red", "#12345", "#1234567", "#GGGGGG", "123456", "#a1b2c", "#a1b2c3d",
+            "red",
+            "#12345",
+            "#1234567",
+            "#123456789",
+            "#GGGGGG",
+            "#GGGGGGGG",
+            "123456",
+            "#a1b2c",
+            "#a1b2c3d",
         ] {
             assert!(
                 validate_category_color(&Some(bad.into())).is_err(),

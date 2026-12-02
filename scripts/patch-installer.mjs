@@ -9,7 +9,8 @@
  *   2. [Languages] 加入英文 + 简体中文，ShowLanguageDialog=yes —— 第一步选语言；
  *      LanguageDetectionMethod=uilanguage 按系统 UI 语言预选；
  *      UsePreviousLanguage=yes 让升级安装沿用上次语言，卸载界面也用安装时选的语言。
- *   3. 把仓库内的 installer/ChineseSimplified.isl 拷到 .iss 同目录，按相对路径引用。
+ *   3. Compression=lzma2/ultra64：nsh 生成的是默认 lzma2，实测整包再小约 1.8MB；
+ *   4. 把仓库内的 installer/ChineseSimplified.isl 拷到 .iss 同目录，按相对路径引用。
  *      GitHub runner 自带的 Inno Setup 没有这份非官方翻译，放在仓库里最稳。
  *
  * 用法：node scripts/patch-installer.mjs <Mend.iss> [version] [cnb]
@@ -66,6 +67,14 @@ if (outputAt >= 0) {
   lines[outputAt] = `OutputBaseFilename=${outputName}`
 } else {
   lines.splice(setupAt + 1, 0, `OutputBaseFilename=${outputName}`)
+}
+// Inno Setup 6 默认的 lzma2 用普通字典；ultra64（64MB 字典 + 更深的匹配搜索）
+// 对这份 80MB 的 Mend/ 目录能再压掉约 1.8MB，安装端解压开销可接受。
+const compressionAt = lines.findIndex((line) => /^Compression=/i.test(line))
+if (compressionAt >= 0) {
+  lines[compressionAt] = 'Compression=lzma2/ultra64'
+} else {
+  lines.splice(setupAt + 1, 0, 'Compression=lzma2/ultra64')
 }
 for (const directive of [
   'ShowLanguageDialog=yes',
@@ -125,5 +134,5 @@ if (installDeleteAt >= 0) {
 
 fs.writeFileSync(issPath, `${lines.join('\n')}\n`, 'utf8')
 console.log(
-  `patched ${issPath}: OutputBaseFilename=${outputName}, Setup Language (en / zh), legacy Mend.cnb cleanup`,
+  `patched ${issPath}: OutputBaseFilename=${outputName}, Setup Language (en / zh), lzma2/ultra64, legacy Mend.cnb cleanup`,
 )

@@ -1,390 +1,274 @@
-// Site favicon-style icons, generated from Simple Icons (CC0-1.0) and
-// Material Design Icons (Apache-2.0, Bing only). See assets/site-icons/NOTICE.md.
-//
-// Every icon is a 24x24 monochrome SVG with fill="currentColor"; the brand hex
-// below is passed to tintColor so the same asset works in light and dark themes.
-import { Image } from 'nsh'
-import type { ImageAsset } from 'nsh'
-
-import google from '../assets/site-icons/google.svg'
-import gmail from '../assets/site-icons/gmail.svg'
-import youtube from '../assets/site-icons/youtube.svg'
-import google_drive from '../assets/site-icons/google-drive.svg'
-import google_calendar from '../assets/site-icons/google-calendar.svg'
-import google_photos from '../assets/site-icons/google-photos.svg'
-import microsoft from '../assets/site-icons/microsoft.svg'
-import outlook from '../assets/site-icons/outlook.svg'
-import onedrive from '../assets/site-icons/onedrive.svg'
-import teams from '../assets/site-icons/teams.svg'
-import github from '../assets/site-icons/github.svg'
-import gitlab from '../assets/site-icons/gitlab.svg'
-import bitbucket from '../assets/site-icons/bitbucket.svg'
-import stackoverflow from '../assets/site-icons/stackoverflow.svg'
-import reddit from '../assets/site-icons/reddit.svg'
-import x from '../assets/site-icons/x.svg'
-import facebook from '../assets/site-icons/facebook.svg'
-import instagram from '../assets/site-icons/instagram.svg'
-import linkedin from '../assets/site-icons/linkedin.svg'
-import discord from '../assets/site-icons/discord.svg'
-import telegram from '../assets/site-icons/telegram.svg'
-import whatsapp from '../assets/site-icons/whatsapp.svg'
-import slack from '../assets/site-icons/slack.svg'
-import notion from '../assets/site-icons/notion.svg'
-import figma from '../assets/site-icons/figma.svg'
-import dropbox from '../assets/site-icons/dropbox.svg'
-import icloud from '../assets/site-icons/icloud.svg'
-import apple from '../assets/site-icons/apple.svg'
-import amazon from '../assets/site-icons/amazon.svg'
-import aws from '../assets/site-icons/aws.svg'
-import netflix from '../assets/site-icons/netflix.svg'
-import spotify from '../assets/site-icons/spotify.svg'
-import paypal from '../assets/site-icons/paypal.svg'
-import stripe from '../assets/site-icons/stripe.svg'
-import cloudflare from '../assets/site-icons/cloudflare.svg'
-import wordpress from '../assets/site-icons/wordpress.svg'
-import npm from '../assets/site-icons/npm.svg'
-import docker from '../assets/site-icons/docker.svg'
-import jetbrains from '../assets/site-icons/jetbrains.svg'
-import steam from '../assets/site-icons/steam.svg'
-import zoom from '../assets/site-icons/zoom.svg'
-import openai from '../assets/site-icons/openai.svg'
-import claude from '../assets/site-icons/claude.svg'
-import deepseek from '../assets/site-icons/deepseek.svg'
-import gemini from '../assets/site-icons/gemini.svg'
-import perplexity from '../assets/site-icons/perplexity.svg'
-import huggingface from '../assets/site-icons/huggingface.svg'
-import vercel from '../assets/site-icons/vercel.svg'
-import netlify from '../assets/site-icons/netlify.svg'
-import heroku from '../assets/site-icons/heroku.svg'
-import digitalocean from '../assets/site-icons/digitalocean.svg'
-import alibabacloud from '../assets/site-icons/alibabacloud.svg'
-import tiktok from '../assets/site-icons/tiktok.svg'
-import zhihu from '../assets/site-icons/zhihu.svg'
-import bilibili from '../assets/site-icons/bilibili.svg'
-import baidu from '../assets/site-icons/baidu.svg'
-import alipay from '../assets/site-icons/alipay.svg'
-import taobao from '../assets/site-icons/taobao.svg'
-import wechat from '../assets/site-icons/wechat.svg'
-import qq from '../assets/site-icons/qq.svg'
-import netease from '../assets/site-icons/netease.svg'
-import xiaomi from '../assets/site-icons/xiaomi.svg'
-import huawei from '../assets/site-icons/huawei.svg'
-import gitee from '../assets/site-icons/gitee.svg'
-import csdn from '../assets/site-icons/csdn.svg'
-import meituan from '../assets/site-icons/meituan.svg'
-import firefox from '../assets/site-icons/firefox.svg'
-import wikipedia from '../assets/site-icons/wikipedia.svg'
-import khanacademy from '../assets/site-icons/khanacademy.svg'
-import coursera from '../assets/site-icons/coursera.svg'
-import udemy from '../assets/site-icons/udemy.svg'
-import duolingo from '../assets/site-icons/duolingo.svg'
-import linear from '../assets/site-icons/linear.svg'
-import python from '../assets/site-icons/python.svg'
-import rust from '../assets/site-icons/rust.svg'
-import linux from '../assets/site-icons/linux.svg'
-import ubuntu from '../assets/site-icons/ubuntu.svg'
-import android from '../assets/site-icons/android.svg'
-import jira from '../assets/site-icons/jira.svg'
-import trello from '../assets/site-icons/trello.svg'
-import asana from '../assets/site-icons/asana.svg'
-import clickup from '../assets/site-icons/clickup.svg'
-import miro from '../assets/site-icons/miro.svg'
-import canva from '../assets/site-icons/canva.svg'
-import webflow from '../assets/site-icons/webflow.svg'
-import squarespace from '../assets/site-icons/squarespace.svg'
-import shopify from '../assets/site-icons/shopify.svg'
-import woocommerce from '../assets/site-icons/woocommerce.svg'
-import magento from '../assets/site-icons/magento.svg'
-import salesforce from '../assets/site-icons/salesforce.svg'
-import hubspot from '../assets/site-icons/hubspot.svg'
-import zendesk from '../assets/site-icons/zendesk.svg'
-import intercom from '../assets/site-icons/intercom.svg'
-import mailchimp from '../assets/site-icons/mailchimp.svg'
-import twilio from '../assets/site-icons/twilio.svg'
-import auth0 from '../assets/site-icons/auth0.svg'
-import okta from '../assets/site-icons/okta.svg'
-import sentry from '../assets/site-icons/sentry.svg'
-import datadog from '../assets/site-icons/datadog.svg'
-import grafana from '../assets/site-icons/grafana.svg'
-import postman from '../assets/site-icons/postman.svg'
-import mongodb from '../assets/site-icons/mongodb.svg'
-import postgresql from '../assets/site-icons/postgresql.svg'
-import mysql from '../assets/site-icons/mysql.svg'
-import redis from '../assets/site-icons/redis.svg'
-import sqlite from '../assets/site-icons/sqlite.svg'
-import elasticsearch from '../assets/site-icons/elasticsearch.svg'
-import kubernetes from '../assets/site-icons/kubernetes.svg'
-import terraform from '../assets/site-icons/terraform.svg'
-import nginx from '../assets/site-icons/nginx.svg'
-import jenkins from '../assets/site-icons/jenkins.svg'
-import git from '../assets/site-icons/git.svg'
-import adobe from '../assets/site-icons/adobe.svg'
-import sketch from '../assets/site-icons/sketch.svg'
-import sendgrid from '../assets/site-icons/sendgrid.svg'
-import bing from '../assets/site-icons/bing.svg'
+// 站点图标：域名 → SVG Logos（CC0）图标名，默认匹配优先用 logos 集合。
+// 域名表来自旧内置 Simple Icons 集；logos 没有的品牌沿用烘焙好的 brand: 图标。
+import { ensureLogosIcons, hasLogosIcon, logosIconUrl } from './logos-icons'
 
 export interface SiteIcon {
-  /** Human-readable brand name. */
+  /** 品牌展示名，用于无障碍标签。 */
   name: string
-  /** Hostnames that resolve to this brand (exact, then parent-domain match). */
-  domains: readonly string[]
-  /** Tinted 24x24 SVG. */
-  asset: ImageAsset
-  /** Brand color used as tintColor. */
-  hex: string
+  /** 图片 data: URI；资源未加载完时为空串，加载后视图自动重画。 */
+  readonly url: string
 }
 
-const SITE_ICONS: readonly SiteIcon[] = [
-  {
-    name: 'Google',
-    domains: [
-      'google.com',
-      'google.co.uk',
-      'google.de',
-      'google.fr',
-      'google.es',
-      'google.it',
-      'google.nl',
-      'google.pl',
-      'google.se',
-      'google.no',
-      'google.dk',
-      'google.fi',
-      'google.ch',
-      'google.at',
-      'google.be',
-      'google.com.br',
-      'google.com.mx',
-      'google.com.ar',
-      'google.co.jp',
-      'google.co.kr',
-      'google.com.au',
-      'google.co.nz',
-      'google.co.in',
-      'google.com.sg',
-      'google.com.hk',
-      'google.com.tw',
-      'google.cn',
-      'google.com.cn',
-    ],
-    asset: google,
-    hex: '#4285F4',
-  },
-  { name: 'Gmail', domains: ['gmail.com', 'mail.google.com'], asset: gmail, hex: '#EA4335' },
-  { name: 'YouTube', domains: ['youtube.com', 'youtu.be'], asset: youtube, hex: '#FF0000' },
-  { name: 'Google Drive', domains: ['drive.google.com'], asset: google_drive, hex: '#4285F4' },
-  {
-    name: 'Google Calendar',
-    domains: ['calendar.google.com'],
-    asset: google_calendar,
-    hex: '#4285F4',
-  },
-  { name: 'Google Photos', domains: ['photos.google.com'], asset: google_photos, hex: '#4285F4' },
-  {
-    name: 'Microsoft',
-    domains: [
-      'microsoft.com',
-      'microsoftonline.com',
-      'live.com',
-      'msn.com',
-      'office.com',
-      'azure.com',
-      'office365.com',
-      'sharepoint.com',
-    ],
-    asset: microsoft,
-    hex: '#5E5E5E',
-  },
-  {
-    name: 'Outlook',
-    domains: ['outlook.com', 'hotmail.com', 'outlook.office.com'],
-    asset: outlook,
-    hex: '#0078D4',
-  },
-  {
-    name: 'OneDrive',
-    domains: ['onedrive.com', 'onedrive.live.com'],
-    asset: onedrive,
-    hex: '#0078D4',
-  },
-  {
-    name: 'Microsoft Teams',
-    domains: ['teams.microsoft.com', 'teams.com'],
-    asset: teams,
-    hex: '#6264A7',
-  },
-  {
-    name: 'GitHub',
-    domains: ['github.com', 'github.io', 'github.dev'],
-    asset: github,
-    hex: '#181717',
-  },
-  { name: 'GitLab', domains: ['gitlab.com', 'gitlab.io'], asset: gitlab, hex: '#FC6D26' },
-  { name: 'Bitbucket', domains: ['bitbucket.org'], asset: bitbucket, hex: '#0052CC' },
-  {
-    name: 'Stack Overflow',
-    domains: ['stackoverflow.com', 'stackexchange.com'],
-    asset: stackoverflow,
-    hex: '#F58025',
-  },
-  { name: 'Reddit', domains: ['reddit.com', 'redd.it'], asset: reddit, hex: '#FF4500' },
-  { name: 'X', domains: ['x.com', 'twitter.com', 't.co'], asset: x, hex: '#000000' },
-  {
-    name: 'Facebook',
-    domains: ['facebook.com', 'fb.com', 'messenger.com'],
-    asset: facebook,
-    hex: '#0866FF',
-  },
-  { name: 'Instagram', domains: ['instagram.com'], asset: instagram, hex: '#FF0069' },
-  { name: 'LinkedIn', domains: ['linkedin.com', 'lnkd.in'], asset: linkedin, hex: '#0A66C2' },
-  { name: 'Discord', domains: ['discord.com', 'discord.gg'], asset: discord, hex: '#5865F2' },
-  { name: 'Telegram', domains: ['telegram.org', 't.me'], asset: telegram, hex: '#26A5E4' },
-  { name: 'WhatsApp', domains: ['whatsapp.com', 'wa.me'], asset: whatsapp, hex: '#25D366' },
-  { name: 'Slack', domains: ['slack.com'], asset: slack, hex: '#4A154B' },
-  { name: 'Notion', domains: ['notion.so', 'notion.site'], asset: notion, hex: '#000000' },
-  { name: 'Figma', domains: ['figma.com'], asset: figma, hex: '#F24E1E' },
-  { name: 'Dropbox', domains: ['dropbox.com'], asset: dropbox, hex: '#0061FF' },
-  { name: 'iCloud', domains: ['icloud.com'], asset: icloud, hex: '#3693F3' },
-  { name: 'Apple', domains: ['apple.com'], asset: apple, hex: '#000000' },
-  {
-    name: 'Amazon',
-    domains: [
-      'amazon.com',
-      'amazon.co.uk',
-      'amazon.de',
-      'amazon.fr',
-      'amazon.es',
-      'amazon.it',
-      'amazon.nl',
-      'amazon.co.jp',
-      'amazon.com.au',
-      'amazon.com.br',
-      'amazon.ca',
-      'amazon.in',
-      'amazon.cn',
-    ],
-    asset: amazon,
-    hex: '#FF9900',
-  },
-  { name: 'AWS', domains: ['amazonwebservices.com', 'aws.amazon.com'], asset: aws, hex: '#232F3E' },
-  { name: 'Netflix', domains: ['netflix.com'], asset: netflix, hex: '#E50914' },
-  { name: 'Spotify', domains: ['spotify.com'], asset: spotify, hex: '#1ED760' },
-  { name: 'PayPal', domains: ['paypal.com'], asset: paypal, hex: '#002991' },
-  { name: 'Stripe', domains: ['stripe.com'], asset: stripe, hex: '#635BFF' },
-  { name: 'Cloudflare', domains: ['cloudflare.com'], asset: cloudflare, hex: '#F38020' },
-  {
-    name: 'WordPress',
-    domains: ['wordpress.com', 'wordpress.org'],
-    asset: wordpress,
-    hex: '#21759B',
-  },
-  { name: 'npm', domains: ['npmjs.com'], asset: npm, hex: '#CB3837' },
-  { name: 'Docker', domains: ['docker.com', 'docker.io'], asset: docker, hex: '#2496ED' },
-  { name: 'JetBrains', domains: ['jetbrains.com'], asset: jetbrains, hex: '#000000' },
-  {
-    name: 'Steam',
-    domains: ['steampowered.com', 'steamcommunity.com'],
-    asset: steam,
-    hex: '#000000',
-  },
-  { name: 'Zoom', domains: ['zoom.us'], asset: zoom, hex: '#0B5CFF' },
-  { name: 'OpenAI', domains: ['openai.com', 'chatgpt.com'], asset: openai, hex: '#412991' },
-  { name: 'Claude', domains: ['claude.ai', 'anthropic.com'], asset: claude, hex: '#D97757' },
-  { name: 'DeepSeek', domains: ['deepseek.com'], asset: deepseek, hex: '#5786FE' },
-  { name: 'Gemini', domains: ['gemini.google.com'], asset: gemini, hex: '#8E75B2' },
-  { name: 'Perplexity', domains: ['perplexity.ai'], asset: perplexity, hex: '#1FB8CD' },
-  { name: 'Hugging Face', domains: ['huggingface.co'], asset: huggingface, hex: '#FFD21E' },
-  { name: 'Vercel', domains: ['vercel.com'], asset: vercel, hex: '#000000' },
-  { name: 'Netlify', domains: ['netlify.com', 'netlify.app'], asset: netlify, hex: '#00C7B7' },
-  { name: 'Heroku', domains: ['heroku.com', 'herokuapp.com'], asset: heroku, hex: '#430098' },
-  { name: 'DigitalOcean', domains: ['digitalocean.com'], asset: digitalocean, hex: '#0080FF' },
-  { name: 'Alibaba Cloud', domains: ['alibabacloud.com'], asset: alibabacloud, hex: '#FF6A00' },
-  { name: 'TikTok', domains: ['tiktok.com', 'douyin.com'], asset: tiktok, hex: '#000000' },
-  { name: '知乎', domains: ['zhihu.com'], asset: zhihu, hex: '#0084FF' },
-  { name: '哔哩哔哩', domains: ['bilibili.com'], asset: bilibili, hex: '#00A1D6' },
-  { name: '百度', domains: ['baidu.com'], asset: baidu, hex: '#2932E1' },
-  { name: '支付宝', domains: ['alipay.com'], asset: alipay, hex: '#1677FF' },
-  { name: '淘宝', domains: ['taobao.com', 'tmall.com'], asset: taobao, hex: '#E94F20' },
-  { name: '微信', domains: ['wechat.com', 'weixin.qq.com'], asset: wechat, hex: '#07C160' },
-  { name: 'QQ', domains: ['qq.com'], asset: qq, hex: '#1EBAFC' },
-  {
-    name: '网易云音乐',
-    domains: ['163.com', 'music.163.com', 'netease.com'],
-    asset: netease,
-    hex: '#D43C33',
-  },
-  { name: '小米', domains: ['xiaomi.com', 'mi.com'], asset: xiaomi, hex: '#FF6900' },
-  { name: '华为', domains: ['huawei.com'], asset: huawei, hex: '#FF0000' },
-  { name: 'Gitee', domains: ['gitee.com'], asset: gitee, hex: '#C71D23' },
-  { name: 'CSDN', domains: ['csdn.net'], asset: csdn, hex: '#FC5531' },
-  { name: '美团', domains: ['meituan.com'], asset: meituan, hex: '#FFD100' },
-  { name: 'Firefox', domains: ['mozilla.org', 'firefox.com'], asset: firefox, hex: '#FF7139' },
-  { name: 'Wikipedia', domains: ['wikipedia.org'], asset: wikipedia, hex: '#000000' },
-  { name: 'Khan Academy', domains: ['khanacademy.org'], asset: khanacademy, hex: '#14BF96' },
-  { name: 'Coursera', domains: ['coursera.org'], asset: coursera, hex: '#0056D2' },
-  { name: 'Udemy', domains: ['udemy.com'], asset: udemy, hex: '#A435F0' },
-  { name: 'Duolingo', domains: ['duolingo.com'], asset: duolingo, hex: '#58CC02' },
-  { name: 'Linear', domains: ['linear.app'], asset: linear, hex: '#5E6AD2' },
-  { name: 'Python', domains: ['python.org', 'pypi.org'], asset: python, hex: '#3776AB' },
-  { name: 'Rust', domains: ['rust-lang.org', 'crates.io'], asset: rust, hex: '#000000' },
-  { name: 'Linux', domains: ['linux.org'], asset: linux, hex: '#FCC624' },
-  { name: 'Ubuntu', domains: ['ubuntu.com'], asset: ubuntu, hex: '#E95420' },
-  { name: 'Android', domains: ['android.com', 'play.google.com'], asset: android, hex: '#3DDC84' },
-  { name: 'Jira', domains: ['jira.com', 'atlassian.net'], asset: jira, hex: '#0052CC' },
-  { name: 'Trello', domains: ['trello.com'], asset: trello, hex: '#0052CC' },
-  { name: 'Asana', domains: ['asana.com'], asset: asana, hex: '#F06A6A' },
-  { name: 'ClickUp', domains: ['clickup.com'], asset: clickup, hex: '#7B68EE' },
-  { name: 'Miro', domains: ['miro.com'], asset: miro, hex: '#050038' },
-  { name: 'Canva', domains: ['canva.com'], asset: canva, hex: '#00C4CC' },
-  { name: 'Webflow', domains: ['webflow.com'], asset: webflow, hex: '#146EF5' },
-  { name: 'Squarespace', domains: ['squarespace.com'], asset: squarespace, hex: '#000000' },
-  { name: 'Shopify', domains: ['shopify.com', 'myshopify.com'], asset: shopify, hex: '#7AB55C' },
-  { name: 'WooCommerce', domains: ['woocommerce.com'], asset: woocommerce, hex: '#96588A' },
-  { name: 'Magento', domains: ['magento.com'], asset: magento, hex: '#EE672F' },
-  {
-    name: 'Salesforce',
-    domains: ['salesforce.com', 'force.com'],
-    asset: salesforce,
-    hex: '#00A1E0',
-  },
-  { name: 'HubSpot', domains: ['hubspot.com'], asset: hubspot, hex: '#FF7A59' },
-  { name: 'Zendesk', domains: ['zendesk.com'], asset: zendesk, hex: '#03363D' },
-  { name: 'Intercom', domains: ['intercom.com'], asset: intercom, hex: '#6AFDEF' },
-  { name: 'Mailchimp', domains: ['mailchimp.com'], asset: mailchimp, hex: '#FFE01B' },
-  { name: 'Twilio', domains: ['twilio.com'], asset: twilio, hex: '#F22F46' },
-  { name: 'Auth0', domains: ['auth0.com'], asset: auth0, hex: '#EB5424' },
-  { name: 'Okta', domains: ['okta.com'], asset: okta, hex: '#007DC1' },
-  { name: 'Sentry', domains: ['sentry.io'], asset: sentry, hex: '#362D59' },
-  { name: 'Datadog', domains: ['datadoghq.com'], asset: datadog, hex: '#632CA6' },
-  { name: 'Grafana', domains: ['grafana.com'], asset: grafana, hex: '#F46800' },
-  { name: 'Postman', domains: ['postman.com'], asset: postman, hex: '#FF6C37' },
-  { name: 'MongoDB', domains: ['mongodb.com', 'mongodb.net'], asset: mongodb, hex: '#47A248' },
-  { name: 'PostgreSQL', domains: ['postgresql.org'], asset: postgresql, hex: '#4169E1' },
-  { name: 'MySQL', domains: ['mysql.com'], asset: mysql, hex: '#4479A1' },
-  { name: 'Redis', domains: ['redis.io'], asset: redis, hex: '#FF4438' },
-  { name: 'SQLite', domains: ['sqlite.org'], asset: sqlite, hex: '#003B57' },
-  { name: 'Elasticsearch', domains: ['elastic.co'], asset: elasticsearch, hex: '#005571' },
-  { name: 'Kubernetes', domains: ['kubernetes.io'], asset: kubernetes, hex: '#326CE5' },
-  { name: 'Terraform', domains: ['terraform.io'], asset: terraform, hex: '#844FBA' },
-  { name: 'NGINX', domains: ['nginx.org', 'nginx.com'], asset: nginx, hex: '#009639' },
-  { name: 'Jenkins', domains: ['jenkins.io'], asset: jenkins, hex: '#D24939' },
-  { name: 'Git', domains: ['git-scm.com'], asset: git, hex: '#F03C2E' },
-  { name: 'Adobe', domains: ['adobe.com'], asset: adobe, hex: '#FF0000' },
-  { name: 'Sketch', domains: ['sketch.com'], asset: sketch, hex: '#F7B500' },
-  { name: 'SendGrid', domains: ['sendgrid.com'], asset: sendgrid, hex: '#51A9E3' },
-  { name: 'Bing', domains: ['bing.com'], asset: bing, hex: '#00809D' },
-]
-
-const EXACT = new Map<string, SiteIcon>()
-for (const icon of SITE_ICONS) {
-  for (const domain of icon.domains) EXACT.set(domain, icon)
+interface Match {
+  name: string
+  icon: string
 }
 
-/**
- * Find the brand icon for a plaintext website string. Accepts a full URL, a
- * bare hostname, or an empty value; unknown sites return null so the caller
- * can fall back to the category icon.
- */
+/** 域名 → 品牌与图标全名。精确匹配，再做父域名回退。 */
+const EXACT = new Map<string, Match>([
+  ['google.com', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.co.uk', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.de', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.fr', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.es', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.it', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.nl', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.pl', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.se', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.no', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.dk', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.fi', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.ch', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.at', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.be', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.br', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.mx', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.ar', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.co.jp', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.co.kr', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.au', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.co.nz', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.co.in', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.sg', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.hk', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.tw', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.cn', { name: 'Google', icon: 'logos:google-icon' }],
+  ['google.com.cn', { name: 'Google', icon: 'logos:google-icon' }],
+  ['gmail.com', { name: 'Gmail', icon: 'logos:google-gmail-2020' }],
+  ['mail.google.com', { name: 'Gmail', icon: 'logos:google-gmail-2020' }],
+  ['youtube.com', { name: 'YouTube', icon: 'logos:youtube-icon' }],
+  ['youtu.be', { name: 'YouTube', icon: 'logos:youtube-icon' }],
+  ['drive.google.com', { name: 'Google Drive', icon: 'logos:google-drive' }],
+  ['calendar.google.com', { name: 'Google Calendar', icon: 'logos:google-calendar' }],
+  ['photos.google.com', { name: 'Google Photos', icon: 'logos:google-photos' }],
+  ['microsoft.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['microsoftonline.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['live.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['msn.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['office.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['azure.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['office365.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['sharepoint.com', { name: 'Microsoft', icon: 'logos:microsoft-icon' }],
+  ['outlook.com', { name: 'Outlook', icon: 'brand:outlook' }],
+  ['hotmail.com', { name: 'Outlook', icon: 'brand:outlook' }],
+  ['outlook.office.com', { name: 'Outlook', icon: 'brand:outlook' }],
+  ['onedrive.com', { name: 'OneDrive', icon: 'logos:microsoft-onedrive' }],
+  ['onedrive.live.com', { name: 'OneDrive', icon: 'logos:microsoft-onedrive' }],
+  ['teams.microsoft.com', { name: 'Microsoft Teams', icon: 'logos:microsoft-teams' }],
+  ['teams.com', { name: 'Microsoft Teams', icon: 'logos:microsoft-teams' }],
+  ['github.com', { name: 'GitHub', icon: 'logos:github-icon' }],
+  ['github.io', { name: 'GitHub', icon: 'logos:github-icon' }],
+  ['github.dev', { name: 'GitHub', icon: 'logos:github-icon' }],
+  ['gitlab.com', { name: 'GitLab', icon: 'logos:gitlab-icon' }],
+  ['gitlab.io', { name: 'GitLab', icon: 'logos:gitlab-icon' }],
+  ['bitbucket.org', { name: 'Bitbucket', icon: 'logos:bitbucket' }],
+  ['stackoverflow.com', { name: 'Stack Overflow', icon: 'logos:stackoverflow-icon' }],
+  ['stackexchange.com', { name: 'Stack Overflow', icon: 'logos:stackoverflow-icon' }],
+  ['reddit.com', { name: 'Reddit', icon: 'logos:reddit-icon' }],
+  ['redd.it', { name: 'Reddit', icon: 'logos:reddit-icon' }],
+  ['x.com', { name: 'X', icon: 'logos:x' }],
+  ['twitter.com', { name: 'X', icon: 'logos:x' }],
+  ['t.co', { name: 'X', icon: 'logos:x' }],
+  ['facebook.com', { name: 'Facebook', icon: 'logos:facebook' }],
+  ['fb.com', { name: 'Facebook', icon: 'logos:facebook' }],
+  ['messenger.com', { name: 'Facebook', icon: 'logos:facebook' }],
+  ['instagram.com', { name: 'Instagram', icon: 'logos:instagram-icon' }],
+  ['linkedin.com', { name: 'LinkedIn', icon: 'logos:linkedin-icon' }],
+  ['lnkd.in', { name: 'LinkedIn', icon: 'logos:linkedin-icon' }],
+  ['discord.com', { name: 'Discord', icon: 'logos:discord-icon' }],
+  ['discord.gg', { name: 'Discord', icon: 'logos:discord-icon' }],
+  ['telegram.org', { name: 'Telegram', icon: 'logos:telegram' }],
+  ['t.me', { name: 'Telegram', icon: 'logos:telegram' }],
+  ['whatsapp.com', { name: 'WhatsApp', icon: 'logos:whatsapp-icon' }],
+  ['wa.me', { name: 'WhatsApp', icon: 'logos:whatsapp-icon' }],
+  ['slack.com', { name: 'Slack', icon: 'logos:slack-icon' }],
+  ['notion.so', { name: 'Notion', icon: 'logos:notion-icon' }],
+  ['notion.site', { name: 'Notion', icon: 'logos:notion-icon' }],
+  ['figma.com', { name: 'Figma', icon: 'logos:figma' }],
+  ['dropbox.com', { name: 'Dropbox', icon: 'logos:dropbox' }],
+  ['icloud.com', { name: 'iCloud', icon: 'brand:icloud' }],
+  ['apple.com', { name: 'Apple', icon: 'logos:apple' }],
+  ['amazon.com', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.co.uk', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.de', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.fr', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.es', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.it', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.nl', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.co.jp', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.com.au', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.com.br', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.ca', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.in', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazon.cn', { name: 'Amazon', icon: 'brand:amazon' }],
+  ['amazonwebservices.com', { name: 'AWS', icon: 'logos:aws' }],
+  ['aws.amazon.com', { name: 'AWS', icon: 'logos:aws' }],
+  ['netflix.com', { name: 'Netflix', icon: 'logos:netflix-icon' }],
+  ['spotify.com', { name: 'Spotify', icon: 'logos:spotify-icon' }],
+  ['paypal.com', { name: 'PayPal', icon: 'logos:paypal' }],
+  ['stripe.com', { name: 'Stripe', icon: 'logos:stripe' }],
+  ['cloudflare.com', { name: 'Cloudflare', icon: 'logos:cloudflare-icon' }],
+  ['wordpress.com', { name: 'WordPress', icon: 'logos:wordpress-icon' }],
+  ['wordpress.org', { name: 'WordPress', icon: 'logos:wordpress-icon' }],
+  ['npmjs.com', { name: 'npm', icon: 'logos:npm-icon' }],
+  ['docker.com', { name: 'Docker', icon: 'logos:docker-icon' }],
+  ['docker.io', { name: 'Docker', icon: 'logos:docker-icon' }],
+  ['jetbrains.com', { name: 'JetBrains', icon: 'logos:jetbrains-icon' }],
+  ['steampowered.com', { name: 'Steam', icon: 'logos:steam' }],
+  ['steamcommunity.com', { name: 'Steam', icon: 'logos:steam' }],
+  ['zoom.us', { name: 'Zoom', icon: 'logos:zoom-icon' }],
+  ['openai.com', { name: 'OpenAI', icon: 'logos:openai-icon' }],
+  ['chatgpt.com', { name: 'OpenAI', icon: 'logos:openai-icon' }],
+  ['claude.ai', { name: 'Claude', icon: 'logos:claude-icon' }],
+  ['anthropic.com', { name: 'Claude', icon: 'logos:claude-icon' }],
+  ['deepseek.com', { name: 'DeepSeek', icon: 'logos:deepseek-icon' }],
+  ['gemini.google.com', { name: 'Gemini', icon: 'logos:google-gemini-icon' }],
+  ['perplexity.ai', { name: 'Perplexity', icon: 'logos:perplexity-icon' }],
+  ['huggingface.co', { name: 'Hugging Face', icon: 'logos:hugging-face-icon' }],
+  ['vercel.com', { name: 'Vercel', icon: 'logos:vercel-icon' }],
+  ['netlify.com', { name: 'Netlify', icon: 'logos:netlify-icon' }],
+  ['netlify.app', { name: 'Netlify', icon: 'logos:netlify-icon' }],
+  ['heroku.com', { name: 'Heroku', icon: 'logos:heroku-icon' }],
+  ['herokuapp.com', { name: 'Heroku', icon: 'logos:heroku-icon' }],
+  ['digitalocean.com', { name: 'DigitalOcean', icon: 'logos:digital-ocean-icon' }],
+  ['alibabacloud.com', { name: 'Alibaba Cloud', icon: 'brand:alibabacloud' }],
+  ['tiktok.com', { name: 'TikTok', icon: 'logos:tiktok-icon' }],
+  ['douyin.com', { name: 'TikTok', icon: 'logos:tiktok-icon' }],
+  ['zhihu.com', { name: '知乎', icon: 'brand:zhihu' }],
+  ['bilibili.com', { name: '哔哩哔哩', icon: 'brand:bilibili' }],
+  ['baidu.com', { name: '百度', icon: 'brand:baidu' }],
+  ['alipay.com', { name: '支付宝', icon: 'brand:alipay' }],
+  ['taobao.com', { name: '淘宝', icon: 'brand:taobao' }],
+  ['tmall.com', { name: '淘宝', icon: 'brand:taobao' }],
+  ['wechat.com', { name: '微信', icon: 'brand:wechat' }],
+  ['weixin.qq.com', { name: '微信', icon: 'brand:wechat' }],
+  ['qq.com', { name: 'QQ', icon: 'brand:qq' }],
+  ['163.com', { name: '网易云音乐', icon: 'brand:netease' }],
+  ['music.163.com', { name: '网易云音乐', icon: 'brand:netease' }],
+  ['netease.com', { name: '网易云音乐', icon: 'brand:netease' }],
+  ['xiaomi.com', { name: '小米', icon: 'brand:xiaomi' }],
+  ['mi.com', { name: '小米', icon: 'brand:xiaomi' }],
+  ['huawei.com', { name: '华为', icon: 'brand:huawei' }],
+  ['gitee.com', { name: 'Gitee', icon: 'brand:gitee' }],
+  ['csdn.net', { name: 'CSDN', icon: 'brand:csdn' }],
+  ['meituan.com', { name: '美团', icon: 'brand:meituan' }],
+  ['mozilla.org', { name: 'Firefox', icon: 'logos:firefox' }],
+  ['firefox.com', { name: 'Firefox', icon: 'logos:firefox' }],
+  ['wikipedia.org', { name: 'Wikipedia', icon: 'brand:wikipedia' }],
+  ['khanacademy.org', { name: 'Khan Academy', icon: 'logos:khan-academy-icon' }],
+  ['coursera.org', { name: 'Coursera', icon: 'logos:coursera' }],
+  ['udemy.com', { name: 'Udemy', icon: 'logos:udemy-icon' }],
+  ['duolingo.com', { name: 'Duolingo', icon: 'brand:duolingo' }],
+  ['linear.app', { name: 'Linear', icon: 'logos:linear-icon' }],
+  ['python.org', { name: 'Python', icon: 'logos:python' }],
+  ['pypi.org', { name: 'Python', icon: 'logos:python' }],
+  ['rust-lang.org', { name: 'Rust', icon: 'logos:rust' }],
+  ['crates.io', { name: 'Rust', icon: 'logos:rust' }],
+  ['linux.org', { name: 'Linux', icon: 'logos:linux-tux' }],
+  ['ubuntu.com', { name: 'Ubuntu', icon: 'logos:ubuntu' }],
+  ['android.com', { name: 'Android', icon: 'logos:android-icon' }],
+  ['play.google.com', { name: 'Android', icon: 'logos:android-icon' }],
+  ['jira.com', { name: 'Jira', icon: 'logos:jira' }],
+  ['atlassian.net', { name: 'Jira', icon: 'logos:jira' }],
+  ['trello.com', { name: 'Trello', icon: 'logos:trello' }],
+  ['asana.com', { name: 'Asana', icon: 'logos:asana-icon' }],
+  ['clickup.com', { name: 'ClickUp', icon: 'logos:clickup-icon' }],
+  ['miro.com', { name: 'Miro', icon: 'logos:miro-icon' }],
+  ['canva.com', { name: 'Canva', icon: 'brand:canva' }],
+  ['webflow.com', { name: 'Webflow', icon: 'logos:webflow' }],
+  ['squarespace.com', { name: 'Squarespace', icon: 'logos:squarespace' }],
+  ['shopify.com', { name: 'Shopify', icon: 'logos:shopify' }],
+  ['myshopify.com', { name: 'Shopify', icon: 'logos:shopify' }],
+  ['woocommerce.com', { name: 'WooCommerce', icon: 'logos:woocommerce-icon' }],
+  ['magento.com', { name: 'Magento', icon: 'logos:magento' }],
+  ['salesforce.com', { name: 'Salesforce', icon: 'logos:salesforce' }],
+  ['force.com', { name: 'Salesforce', icon: 'logos:salesforce' }],
+  ['hubspot.com', { name: 'HubSpot', icon: 'logos:hubspot' }],
+  ['zendesk.com', { name: 'Zendesk', icon: 'logos:zendesk-icon' }],
+  ['intercom.com', { name: 'Intercom', icon: 'logos:intercom-icon' }],
+  ['mailchimp.com', { name: 'Mailchimp', icon: 'logos:mailchimp-icon' }],
+  ['twilio.com', { name: 'Twilio', icon: 'logos:twilio-icon' }],
+  ['auth0.com', { name: 'Auth0', icon: 'logos:auth0-icon' }],
+  ['okta.com', { name: 'Okta', icon: 'logos:okta-icon' }],
+  ['sentry.io', { name: 'Sentry', icon: 'logos:sentry-icon' }],
+  ['datadoghq.com', { name: 'Datadog', icon: 'logos:datadog-icon' }],
+  ['grafana.com', { name: 'Grafana', icon: 'logos:grafana' }],
+  ['postman.com', { name: 'Postman', icon: 'logos:postman-icon' }],
+  ['mongodb.com', { name: 'MongoDB', icon: 'logos:mongodb-icon' }],
+  ['mongodb.net', { name: 'MongoDB', icon: 'logos:mongodb-icon' }],
+  ['postgresql.org', { name: 'PostgreSQL', icon: 'logos:postgresql' }],
+  ['mysql.com', { name: 'MySQL', icon: 'logos:mysql-icon' }],
+  ['redis.io', { name: 'Redis', icon: 'logos:redis' }],
+  ['sqlite.org', { name: 'SQLite', icon: 'logos:sqlite' }],
+  ['elastic.co', { name: 'Elasticsearch', icon: 'logos:elasticsearch' }],
+  ['kubernetes.io', { name: 'Kubernetes', icon: 'logos:kubernetes' }],
+  ['terraform.io', { name: 'Terraform', icon: 'logos:terraform-icon' }],
+  ['nginx.org', { name: 'NGINX', icon: 'logos:nginx' }],
+  ['nginx.com', { name: 'NGINX', icon: 'logos:nginx' }],
+  ['jenkins.io', { name: 'Jenkins', icon: 'logos:jenkins' }],
+  ['git-scm.com', { name: 'Git', icon: 'logos:git-icon' }],
+  ['adobe.com', { name: 'Adobe', icon: 'logos:adobe-icon' }],
+  ['sketch.com', { name: 'Sketch', icon: 'logos:sketch' }],
+  ['sendgrid.com', { name: 'SendGrid', icon: 'logos:sendgrid-icon' }],
+  ['bing.com', { name: 'Bing', icon: 'logos:bing' }],
+])
+
+/** 通用后缀：不作为品牌名参与兜底匹配。 */
+const SUFFIX = new Set([
+  'com',
+  'org',
+  'net',
+  'edu',
+  'gov',
+  'io',
+  'dev',
+  'app',
+  'co',
+  'cn',
+  'uk',
+  'de',
+  'fr',
+  'jp',
+  'info',
+  'biz',
+  'xyz',
+  'ai',
+  'me',
+  'tv',
+  'cc',
+  'xyz',
+])
+
+/** 尝试把任意域名映射到 logos 集合：优先 `xxx-icon` 方形变体，其次 `xxx`。 */
+function genericIcon(host: string): Match | null {
+  const labels = host.split('.').filter((label) => label && !SUFFIX.has(label))
+  // 从主域名往子域名方向找，避免 `www` / `docs` 这类前缀抢先命中。
+  for (const label of labels.reverse()) {
+    if (label.length < 3) continue
+    for (const candidate of [`logos:${label}-icon`, `logos:${label}`, `brand:${label}`]) {
+      if (!hasLogosIcon(candidate)) continue
+      const name = label.replace(/-/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase())
+      return { name, icon: candidate }
+    }
+  }
+  return null
+}
+
+/** 触发按需加载；重复调用安全。 */
+export function ensureSiteIcons(): Promise<void> {
+  return ensureLogosIcons()
+}
+
 export function siteIconForUrl(url: string | null | undefined): SiteIcon | null {
   const raw = typeof url === 'string' ? url.trim() : ''
   if (!raw) return null
@@ -398,15 +282,25 @@ export function siteIconForUrl(url: string | null | undefined): SiteIcon | null 
   }
   if (host.startsWith('www.')) host = host.slice(4)
 
-  const exact = EXACT.get(host)
-  if (exact) return exact
-
-  // Walk parent domains so mail.google.com -> gmail.com (exact above) and
-  // foo.github.io -> github.com, while unrelated domains stay unmatched.
-  for (let dot = host.indexOf('.'); dot !== -1; dot = host.indexOf('.', dot + 1)) {
-    const parent = host.slice(dot + 1)
-    const hit = EXACT.get(parent)
-    if (hit) return hit
+  let match: Match | null = EXACT.get(host) ?? null
+  if (!match) {
+    for (let dot = host.indexOf('.'); dot !== -1; dot = host.indexOf('.', dot + 1)) {
+      const hit = EXACT.get(host.slice(dot + 1))
+      if (hit) {
+        match = hit
+        break
+      }
+    }
   }
-  return null
+  if (!match) match = genericIcon(host)
+  if (!match) return null
+
+  void ensureLogosIcons()
+  const icon = match.icon
+  return {
+    name: match.name,
+    get url() {
+      return logosIconUrl(icon)
+    },
+  }
 }

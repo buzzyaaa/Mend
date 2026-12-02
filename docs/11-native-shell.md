@@ -107,9 +107,11 @@ SQLite 单文件（应用层字段加密）
 
 ### 5.1 站点图标（favicon 缓存）
 
-列表行首图标走**三级回退**：库里缓存的真实 favicon（`site_icon(url)` 返回 `data:` URI）→ 内置品牌 SVG（`lib/site-icons.ts`，离线即时）→ 分类 emoji。
+列表行首图标走**三级回退**：库里缓存的真实 favicon（`site_icon(url)` 返回 `data:` URI）→ 内置彩色品牌图标（SVG Logos，离线可用）→ 分类图标（`components/CategoryIcon.tsx`）。默认匹配优先用 `logos` 集合：旧域名表（116 个品牌）映射到 `logos:<name>`，未收录的域名按主域名自动试 `xxx-icon` / `xxx`；logos 缺失的 20 个品牌（百度、支付宝、知乎等）沿用烘焙好的 `brand:` 图标。内置资源是 `assets/site-icons-logos-core.json`（常用 30 枚 icones bag），完整包在 `icon-packs/site-icons-logos.json(.br)`、不进 bundle 而随 Release 发布，由 `node scripts/gen-site-icons.mjs` 生成，`lib/logos-icons.ts` 用 `?url` 导入 core 并按需 fetch，再尝试叠加用户下载到数据目录的完整包；`lib/site-icons.ts` 负责域名匹配；data URI 只给真正画出来的图标生成。颜色已烘在 SVG 里，不再需要 `tintColor` 或预着色变体。
 
-- **网络出口只有一处**：`Vault.fetchSiteIcons(limit)` 在 `nsh_core::prelude::blocking` 里用 ureq 抓取，直达条目自己填写的站点；`nsh.json` 不开 `capabilities.network`，TSX 从不发请求。请求复用 `system_proxy::apply()` 注入的系统代理。
+**分类图标**：新增/编辑分类的选择器用 `with icons Soft 3D`（1000 枚 MIT 彩色图标，来源见 `assets/category-icons-soft3d.NOTICE.md`），上方按英文图标名搜索、下方 40 枚一页分页。图标以 `soft3d:<name>` 存进 `categories.icon`（不带前缀的旧 Material 名仍按原 emoji 显示，无需迁移）；内置资源是 `assets/category-icons-soft3d-core.json`（常用 30 枚），完整 1000 枚在 `icon-packs/category-icons-soft3d.json(.br)`；两者同为 icones bag 格式 `[{name, svg}]`，由 `node scripts/gen-soft3d-icons.mjs` 从 npm 包生成。core 作为**独立资源**随包发布、不进 bundle；完整包随 Release 发布、由用户在设置里下载到数据目录。`lib/soft3d-icons.ts` 用 `?url` 导入 core，再尝试叠加本地完整包；首次打开分类弹窗或首次渲染 `soft3d:` 图标时才解析；`data:image/svg+xml,...` URI 只给真正画出来的图标惰性生成并缓存。默认零网络请求（读的是本地资源）；只有用户主动下载完整包时才联网。未用到图标时连解析都不会发生。
+
+- **网络出口**：`Vault.fetchSiteIcons(limit)` 在 `nsh_core::prelude::blocking` 里用 ureq 抓取，直达条目自己填写的站点；TSX 侧的联网只有「检查更新」和用户主动点击的「图标资源下载」（GitHub / CNB，`nsh.json` 显式授予这两个 host）。默认不请求，离线模式会拦住更新检查与图标包下载。站点图标请求复用 `system_proxy::apply()` 注入的系统代理。
 - **禁止第三方图标服务**：Google s2 / DuckDuckGo icon 之类的接口会把整份站点清单交给一家公司，对密码管理器是实质泄露。
 - **抓取策略**：先读首页 `<link rel="icon|apple-touch-icon">`（按 sizes 排序，优先 PNG），再退回 `/favicon.ico`；只接受 PNG/JPEG/GIF/WebP/SVG（ICO 用 `image` crate 转 PNG，因为 Linux 无法直接渲染 ICO），单张 ≤96KB，`MAX_ICON_SIDE=96`。
 - **入口校验**：入队与读缓存前都先过 `icons::parse_site`——只认点号分隔的域名、IPv4/IPv6 字面量与 `localhost`；裸词（`fa`、`intranet`）这类误输入直接跳过，不发请求也不留失败记录。老版本遗留的非法行在抓取时由 `db::prune_site_icons` 顺手剔除。
@@ -163,8 +165,8 @@ nsh 没有开机自启 API，由 `native/src/autostart.rs` 自己实现，只写
 | SortableJS 拖拽排序 | 条目用行内按钮「上移 / 下移」；侧栏「我的分组」用鼠标拖动排序 | 无 DOM/DnD：条目排序语义仍按分类分桶，分类顺序写 `categories.sort_order` |
 | 自研 Markdown 渲染 | nsh `TextView`（原生 Markdown） | 不再处理 HTML/白名单 |
 | naïve-ui 组件 | nsh `View`/`Text`/`Input`/`Dialog`/`Select`/`Sheet` + Tailwind 类 | 全部自绘，适配浅/深色 |
-| Material 分类图标 | emoji + 颜色点 | 旧 Material 图标名保留在 DB，仅显示时映射 |
-| 条目图标只用分类 emoji | 三级回退：库里缓存的真实 favicon → 内置品牌 SVG → 分类 emoji | 116 个离线品牌 glyph（`assets/site-icons/`，Simple Icons / MDI）+ 联网抓回的站点图标（schema v5 `site_icons`，见 §5.1）；分类色做底色 |
+| Material 分类图标 | with icons Soft 3D（1000 枚，可搜索/分页）+ 颜色点 | 旧 Material 图标名保留在 DB，仅显示时映射为 emoji；新图标存 `soft3d:<name>` |
+| 条目图标只用分类 emoji | 三级回退：库里缓存的真实 favicon → 彩色品牌图标 → 分类图标 | 内置 30 个常用品牌 glyph（`assets/site-icons-logos-core.json`，SVG Logos CC0 + 旧内置品牌），完整 2352 个由用户在设置里下载（`icon-packs/site-icons-logos.json.br`）后自动扩展+ 联网抓回的站点图标（schema v5 `site_icons`，见 §5.1）；分类色做底色 |
 | localStorage 偏好 | 数据目录下的 `preferences.json`（`loadPreferences`/`savePreferences`） | 解锁前也能应用语言/主题；**不再用 nsh `Storage`**——它会往 `%APPDATA%` 写 `storage.json`，进程权限不足时报「拒绝访问」 |
 | 加密快照导出/恢复（`.mendbak`） | 移除：库文件本身就是完整数据，提供「在文件夹中显示」让人直接拷走 | 少一套「导出→选目录→再导入」的仪式；受限权限下也不再需要解释「为什么导不进桌面」（§4.2） |
 | Tauri updater | 暂不启用 | 需要新的 nsh 签名清单与发布密钥；UI 保留版本信息 |
@@ -180,11 +182,11 @@ nsh 没有开机自启 API，由 `native/src/autostart.rs` 自己实现，只写
 
 列表底部多选条在勾选后出现「已选 N 项 / 复制整条记录 / 批量删除 / 取消选择」：批量删除先弹危险色二次确认（普通/归档视图说明可在回收站恢复；回收站视图为彻底删除、不可恢复），确认后逐条调用原生单条删除接口并刷新，取消与确认都清空选择；「取消选择」按钮只清选择、不动数据。
 
-行内图标走**预着色变体**：Windows 上 `<Image>` 的 `tintColor` 每次绘制都要过一遍 D2D 颜色矩阵特效，列宽连续变化时上百个行内图标逐帧重绘曾是卡顿主因（当时实测平均帧间隔 ~16ms、p95 ~37ms）。因此把主题色直接烘进 SVG 的 `currentColor`：`scripts/gen-tinted-icons.mjs` 读 `theme.json` 的浅/深主题 token 与 `lib/site-icons.ts` 的品牌色（含 `brandTint` 提亮规则），生成 `assets/icons-tinted/{name}-{rrggbb}.svg`、`assets/site-icons-tinted/{file}-{rrggbb}.svg` 和索引表 `components/tinted-icons.ts`（键 `name|rrggbb`）。`Icon` 与 `EntryIcon` 命中烘焙变体时直接画缓存位图、不再传 `tintColor`；未收录的颜色仍回退 tintColor，外观不变。主题色、行内图标集合或品牌图标变化后重跑 `node scripts/gen-tinted-icons.mjs`，产物提交进仓库，不要手改生成文件。
+行内图标走**预着色变体**：Windows 上 `<Image>` 的 `tintColor` 每次绘制都要过一遍 D2D 颜色矩阵特效，列宽连续变化时上百个行内图标逐帧重绘曾是卡顿主因（当时实测平均帧间隔 ~16ms、p95 ~37ms）。因此把主题色直接烘进 SVG 的 `currentColor`：`scripts/gen-tinted-icons.mjs` 读 `theme.json` 的浅/深主题 token，生成 `assets/icons-tinted/{name}-{rrggbb}.svg` 和索引表 `components/tinted-icons.ts`（键 `name|rrggbb`）。`Icon` 命中烘焙变体时直接画缓存位图、不再传 `tintColor`；未收录的颜色仍回退 tintColor，外观不变。主题色或行内图标集合变化后重跑 `node scripts/gen-tinted-icons.mjs`，产物提交进仓库，不要手改生成文件。站点品牌图标是自带颜色的 SVG Logos，`EntryIcon` 直接画 data URI，不参与这套烘焙。
 
 条目编辑的账号、密码、邮箱、手机号四个字段旁都有「存为预设」按钮（`IconButton icon="plus"`），直接把当前字段值按对应 `fieldType` 写入预设库；空值不写入。预设值本身在左侧导航的独立页面维护，编辑表单里的 `PresetPicker` 继续按字段类型给出候选值。列表工具栏第二行顺序为「排序 / 显示密码 / 显示列」，列配置触发器位于显示密码开关右侧。
 
-分类编辑使用 `ui.tsx` 的 `ColorPickerControl`（色域 + 色相滑杆 + hex 输入，8 位带 alpha 的值统一截成 `#RRGGBB`），并保留「无颜色」按钮，清除后写 `NULL`。侧栏「我的分组」用 `PanResponder` 做鼠标拖动排序：拖动中实时重排预览，松手调用 `Vault.reorderCategories` 把完整 id 顺序写进 `categories.sort_order`；拖动结束后补发的 press 被吞掉，不会误切当前分组。分组行末默认显示条目数；鼠标进入数字所在的 24pt 槽位只原位切换为「···」，**不自动弹菜单**；点击「···」才通过受控 nsh `Menu` 弹出「编辑 / 删除」，移开指针不会收起已打开的菜单，再点一次（或点其他位置/拖拽排序）才关掉；打开其他分组的菜单会立刻关掉旧菜单。删除项用 `text-destructive` 危险色并保留确认弹窗。
+分类编辑使用 `ui.tsx` 的 `ColorPickerControl`（色域 + 色相滑杆 + 不透明度滑杆 + hex 输入），颜色接受 `#RRGGBB` 与带透明度的 `#RRGGBBAA`（alpha 为 `FF` 时收敛成 6 位，其余原样保存），并保留「无颜色」按钮，清除后写 `NULL`。字段名与预览按 `Banner overlay` 形态：140pt 色块预览直接以所选颜色（含透明度）为底色，里面显示分类图标（默认 `soft3d:home`，有选择则用所选图标，60pt）与标题（有名称则显示名称，空则显示「标题 / Title」，24px）；侧栏与条目行首的分类底色直接使用该颜色，不再额外叠 22% alpha。侧栏「我的分组」用 `PanResponder` 做鼠标拖动排序：拖动中实时重排预览，松手调用 `Vault.reorderCategories` 把完整 id 顺序写进 `categories.sort_order`；拖动结束后补发的 press 被吞掉，不会误切当前分组。分组行末默认显示条目数；鼠标进入数字所在的 24pt 槽位只原位切换为「···」，**不自动弹菜单**；点击「···」才通过受控 nsh `Menu` 弹出「编辑 / 删除」，移开指针不会收起已打开的菜单，再点一次（或点其他位置/拖拽排序）才关掉；打开其他分组的菜单会立刻关掉旧菜单。删除项用 `text-destructive` 危险色并保留确认弹窗。
 
 移动端：`platform.idiom` 为 `phone`/`pad` 或窗口宽度 < 900 时主布局用单栏（无独立侧栏）；分类通过顶部菜单打开的 Sheet；底部安全区用 `env(safe-area-inset-*)`。应用快速导航（NavRail）在窗口宽度 < 600（含 phone idiom）时横放底部，其余宽度保持最左竖栏；列表视图按固定列 + 其余列平分排布（极窄时横向滚动），卡片视图按窗口宽 1~4 列自适应。
 
@@ -227,7 +229,7 @@ nsh 安装：Windows 用 `irm https://nsh.dev/install.ps1 | iex`，macOS/Linux �
 
 ### 8.1 应用图标：唯一源与派生产物
 
-应用图标只有一份源：`assets/icon.png`（1024×1024 PNG），由 `nsh.json` 的 `"icon"` 引用。窗口左上角标题栏、任务栏、系统托盘、安装包、exe 内嵌、macOS dock 等所有系统级图标都从它派生，禁止为单个位置另维护一套图。换图标只替换这张源文件，再跑 `nsh build` / `nsh package` 让 `.nsh/windows/icon.ico` 等派生产物自动重生，不要手工改 `.nsh/` 下的产物。`assets/icons/*.svg`（按钮/菜单线性图标）与 `assets/site-icons/*.svg`（网站品牌图标）属于另一套 UI 图标体系，与应用图标无关，不要混淆。换完图标逐处核对：左上角、任务栏、托盘、安装包/exe，确保全部一致。
+应用图标只有一份源：`assets/icon.png`（1024×1024 PNG），由 `nsh.json` 的 `"icon"` 引用。窗口左上角标题栏、任务栏、系统托盘、安装包、exe 内嵌、macOS dock 等所有系统级图标都从它派生，禁止为单个位置另维护一套图。换图标只替换这张源文件，再跑 `nsh build` / `nsh package` 让 `.nsh/windows/icon.ico` 等派生产物自动重生，不要手工改 `.nsh/` 下的产物。`assets/icons/*.svg`（按钮/菜单线性图标）与 `assets/site-icons-logos.json`（网站品牌图标 bag）属于另一套 UI 图标体系，与应用图标无关，不要混淆。换完图标逐处核对：左上角、任务栏、托盘、安装包/exe，确保全部一致。
 
 ## 9. 已知风险
 

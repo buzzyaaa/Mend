@@ -53,14 +53,13 @@ const BUTTON_CURSOR = 'cursor-pointer disabled:cursor-not-allowed'
 export const MODAL_CLASS = 'm-auto'
 export const MODAL_BACKDROP_CLASS = 'bg-black/50'
 
-/** ColorPicker 在带 alpha 的格式下会给出 8 位 hex；库里只存 `#RRGGBB`。 */
+/** nsh 的 hex 在不透明时是 `#RRGGBB`，带透明度时是 `#RRGGBBAA`；统一转大写。 */
 export function hexColor(value: string): string {
-  const trimmed = value.trim()
-  return /^#[0-9a-fA-F]{8}$/.test(trimmed) ? trimmed.slice(0, 7) : trimmed
+  return value.trim().toUpperCase()
 }
 
-/** 分类颜色选择器：饱和度/明度区域 + 色相滑杆 + 十六进制输入。
- *  受控组件：值来自调用方 signal，每次改动经 `onChange` 回写已归一化的 7 位 hex。 */
+/** 分类颜色选择器：饱和度/明度区域 + 色相 + 不透明度 + 十六进制输入。
+ *  受控组件：值来自调用方 signal，改动经 `onChange` 回写（带透明度时是 8 位 hex）。 */
 export function ColorPickerControl(props: {
   value: string
   onChange: (color: string) => void
@@ -75,7 +74,7 @@ export function ColorPickerControl(props: {
     >
       <ColorArea
         accessibilityLabel={t('category.color')}
-        class="h-16"
+        class="h-20"
         panelClass="rounded-md"
         thumbClass="h-3.5 w-3.5 rounded-full border-2 border-white"
         fillThumb
@@ -93,6 +92,24 @@ export function ColorPickerControl(props: {
         <ColorField
           format="hex"
           accessibilityLabel={t('common.hex')}
+          class="h-7 w-24 rounded-md border border-border bg-background px-2 text-right text-[11px]"
+        />
+      </View>
+      {/* 透明度：轨道透出棋盘格，拖到 0 时分组底色完全透明。 */}
+      <View class="flex-row items-center gap-2">
+        <ColorSlider
+          channel="alpha"
+          accessibilityLabel={t('category.opacity')}
+          class="h-6 flex-1 justify-center px-2"
+          trackClass="h-2.5 rounded-full"
+          thumbClass="h-3.5 w-3.5 rounded-full border-2 border-white"
+          fillThumb
+          checkerboardColor={token('muted')}
+          checkerboardSize={4}
+        />
+        <ColorField
+          channel="alpha"
+          accessibilityLabel={t('category.opacity')}
           class="h-7 w-24 rounded-md border border-border bg-background px-2 text-right text-[11px]"
         />
       </View>
@@ -329,9 +346,11 @@ export function TextField(props: {
   accessibilityLabel?: string
   autoComplete?: string
   disabled?: boolean
+  testID?: string
 }) {
   return (
     <Input
+      testID={props.testID}
       value={props.value}
       onChange={(event) => {
         touchActivity()

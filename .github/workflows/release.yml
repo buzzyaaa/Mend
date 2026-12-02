@@ -34,6 +34,13 @@ jobs:
     name: Package ${{ matrix.target }}
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ${{ matrix.runs_on }}
+    env:
+      # nsh 给 mixed app 生成的 host 工程没有 [profile.release]，默认 opt-level=3
+      # 且不开 LTO。只影响打包时的 Cargo 构建；实测 exe 63MB -> 28.5MB，
+      # 整包 32.2MB -> 17.6MB（再 7z 重压 16.4MB）。CI 构建约 16 分钟。
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: z
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
     strategy:
       fail-fast: false
       matrix:
@@ -115,6 +122,32 @@ jobs:
           nsh package . --target ${{ matrix.target }} \
             --app-version "$VERSION" --build "$BUILD" -o dist
 
+      # nsh 用 zip crate 的默认 deflate 压缩归档；7z 的 deflate -mx=9 对同一个
+      # Mend/ 目录能再小约 1.1MB（未优化 profile 时约 2MB），且仍是标准 zip
+      # （update-manifest / updater 可用）。
+      # 只重压带版本号的更新包；Mend.zip 和安装器脚本/目录不上传，保持原样。
+      - name: Recompress Windows update archive with 7z
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $7z = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          if (-not (Test-Path $7z)) { $7z = Join-Path ${env:ProgramFiles(x86)} '7-Zip\7z.exe' }
+          if (-not (Test-Path $7z)) { throw '7-Zip not found' }
+          $dist = (Resolve-Path dist).Path
+          $zip = Get-ChildItem -Path $dist -Filter 'Mend-*-windows-x86_64.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'nsh package did not produce the Windows update archive' }
+          $tmp = Join-Path $dist '.repack'
+          Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $tmp | Out-Null
+          & $7z a -tzip -mx=9 (Join-Path $tmp 'repacked.zip') (Join-Path $dist 'Mend') -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw '7z repack failed' }
+          & $7z t (Join-Path $tmp 'repacked.zip') | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw '7z repack produced a corrupt archive' }
+          Move-Item (Join-Path $tmp 'repacked.zip') $zip.FullName -Force
+          Remove-Item -Recurse -Force $tmp
+          Get-Item $zip.FullName | Select-Object Name, Length
+
       - name: Upload ${{ matrix.target }} update archive
         uses: actions/upload-artifact@v4
         with:
@@ -193,6 +226,28 @@ jobs:
               fi
               ;;
           esac
+
+      - name: Recompress CNB Windows update archive with 7z
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $7z = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+          if (-not (Test-Path $7z)) { $7z = Join-Path ${env:ProgramFiles(x86)} '7-Zip\7z.exe' }
+          if (-not (Test-Path $7z)) { throw '7-Zip not found' }
+          $dist = (Resolve-Path dist-cnb).Path
+          $zip = Get-ChildItem -Path $dist -Filter 'Mend-cnb-*-windows-x86_64.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'CNB package did not produce the Windows update archive' }
+          $tmp = Join-Path $dist '.repack'
+          Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path $tmp | Out-Null
+          & $7z a -tzip -mx=9 (Join-Path $tmp 'repacked.zip') (Join-Path $dist 'Mend') -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw '7z repack failed' }
+          & $7z t (Join-Path $tmp 'repacked.zip') | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw '7z repack produced a corrupt archive' }
+          Move-Item (Join-Path $tmp 'repacked.zip') $zip.FullName -Force
+          Remove-Item -Recurse -Force $tmp
+          Get-Item $zip.FullName | Select-Object Name, Length
 
       - name: Upload ${{ matrix.target }} CNB update archive
         uses: actions/upload-artifact@v4
@@ -454,6 +509,8 @@ jobs:
 
             Packages prefixed Mend-cnb- use CNB as their update source
             (including OTA); all other packages use GitHub.
+            Full icon packs are separate release assets; download them in
+            Settings > Icon packs if you want more than the 30 bundled icons.
           files: |
             dist/*.tar.gz
             dist/*.zip
@@ -463,6 +520,10 @@ jobs:
             dist/latest.json.sig
             dist/latest-cnb.json
             dist/latest-cnb.json.sig
+            icon-packs/category-icons-soft3d.json
+            icon-packs/category-icons-soft3d.json.br
+            icon-packs/site-icons-logos.json
+            icon-packs/site-icons-logos.json.br
 
   # 把同一份产物镜像到 CNB Release，供国内下载。更新源仍是 GitHub（nsh updater 单源）。
   cnb-sync:
@@ -502,4 +563,8 @@ jobs:
             "dist/Mend-$VERSION-setup.exe" "dist/Mend-cnb-$VERSION-setup.exe" \
             dist/*.nshpkg \
             dist/cnb/latest.json dist/cnb/latest.json.sig \
-            dist/latest-cnb.json dist/latest-cnb.json.sig
+            dist/latest-cnb.json dist/latest-cnb.json.sig \
+            icon-packs/category-icons-soft3d.json \
+            icon-packs/category-icons-soft3d.json.br \
+            icon-packs/site-icons-logos.json \
+            icon-packs/site-icons-logos.json.br

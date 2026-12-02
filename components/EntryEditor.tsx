@@ -3,7 +3,7 @@ import { Dialog, Switch, Tab, Tabs, TextView } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import { errorText } from '../lib/errors'
-import { categoryEmoji } from '../lib/category-icons'
+import { categoryIconLabel } from '../lib/category-icons'
 import {
   categories,
   confirm,
@@ -207,7 +207,7 @@ export function EntryEditor(props: { state: EntryEditorState }) {
     { value: '', title: t('entry.uncategorized') },
     ...categories().map((category) => ({
       value: category.id,
-      title: `${categoryEmoji(category.icon)} ${category.name}`,
+      title: `${categoryIconLabel(category.icon)} ${category.name}`,
     })),
   ]
 

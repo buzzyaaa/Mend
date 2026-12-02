@@ -5,6 +5,7 @@
 // **not** renamed: this file only maps them to an emoji for display, so old
 // rows and new code keep the same stable keys. New categories can also store
 // one of the ids below; both key sets resolve through `categoryEmoji`.
+import { soft3dIconName } from './category-icon-key'
 
 export interface CategoryIconOption {
   id: string
@@ -113,7 +114,16 @@ const OPTION_EMOJI: Record<string, string> = Object.fromEntries(
  */
 export function categoryEmoji(icon: string | null | undefined): string {
   if (!icon) return DEFAULT_CATEGORY_EMOJI
+  const soft3d = soft3dIconName(icon)
+  if (soft3d) return DEFAULT_CATEGORY_EMOJI
   return OPTION_EMOJI[icon] ?? LEGACY_ICON_EMOJI[icon] ?? DEFAULT_CATEGORY_EMOJI
+}
+
+/** 标题/表单之类只能用文字的场合：新图标显示可读名称，旧图标仍显示 emoji。 */
+export function categoryIconLabel(icon: string | null | undefined): string {
+  const soft3d = soft3dIconName(icon)
+  if (soft3d) return soft3d.replace(/-/g, ' ')
+  return categoryEmoji(icon)
 }
 
 /**

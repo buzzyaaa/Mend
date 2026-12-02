@@ -2,7 +2,6 @@ import { PanResponder, Scroll, signal, Text, token, View } from 'nsh'
 import { Menu, MenuItem, MenuSeparator } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { categoryEmoji } from '../lib/category-icons'
 import {
   bucket,
   categories,
@@ -13,6 +12,7 @@ import {
   selectBucket,
 } from '../lib/state'
 import type { Category } from '../lib/types'
+import { CategoryIcon } from './CategoryIcon'
 import { Icon, type IconName } from './Icon'
 import { ActionButton, IconButton } from './ui'
 
@@ -126,10 +126,10 @@ function CategoryRow(props: {
       <View
         class="h-6 w-6 items-center justify-center rounded-md"
         style={{
-          backgroundColor: props.category.color ? `${props.category.color}22` : token('muted'),
+          backgroundColor: props.category.color ?? token('muted'),
         }}
       >
-        <Text class="text-[12px]">{categoryEmoji(props.category.icon)}</Text>
+        <CategoryIcon icon={props.category.icon} size={16} />
       </View>
       <Text
         class={'flex-1 text-[13px] ' + (active() ? 'font-medium text-primary' : 'text-foreground')}

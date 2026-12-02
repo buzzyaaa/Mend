@@ -317,6 +317,48 @@ test('category editor renders the color picker', async () => {
   await app.waitFor('label:Master password')
 })
 
+// 分类图标选择器：内置 30 枚常用 Soft 3D 图标，搜索后只剩命中项，
+// 选中的键以 soft3d: 前缀写库，侧栏直接显示彩色图标。
+test('category editor searches and pages soft3d icons', async () => {
+  const app = await open('./App.tsx', { platform: 'windows' })
+  await app.setViewport(1100, 780)
+  try {
+    await app.waitFor('label:Master password')
+    await app.type('label:Master password', 'test-password-1234')
+    if (app.shows('label:Confirm master password')) {
+      await app.type('label:Confirm master password', 'test-password-1234')
+      await app.press('Create and enter')
+    } else {
+      await app.press('text:Unlock')
+    }
+    await app.waitFor('text:Passwords')
+
+    await app.press('label:New group')
+    await app.waitFor('label:Search icons')
+    // 图标 JSON 是按需 fetch 的独立资源，等它解析完再断言分页。
+    await app.waitFor('text:Page 1 / 1 · 30 icons')
+    expect(app.texts()).toContain('Page 1 / 1 · 30 icons')
+    expect(app.shows('id:category-icon-credit-card')).toBe(true)
+
+    await app.type('label:Search icons', 'vault')
+    expect(app.texts()).toContain('Page 1 / 1 · 1 icons')
+    await app.waitFor('id:category-icon-vault')
+    await app.press('id:category-icon-vault')
+
+    await app.type('label:Category name', 'Icons')
+    await app.press('text:Save')
+    await app.waitFor('label:Icons')
+    expect(app.shows('id:category-icon-soft3d:vault')).toBe(true)
+  } finally {
+    // 失败也要锁定：测试共用同一个隔离数据目录，不能让后一个用例撞上已解锁的库。
+    if (app.shows('text:Cancel')) await app.press('text:Cancel')
+    if (app.shows('label:Lock')) {
+      await app.press('label:Lock')
+      await app.waitFor('label:Master password')
+    }
+  }
+})
+
 // 侧栏「我的分组」支持鼠标拖动排序：拖完写 sort_order，锁定/解锁后仍是新顺序。
 test('sidebar categories can be reordered by dragging', async () => {
   const app = await open('./App.tsx', { platform: 'windows' })

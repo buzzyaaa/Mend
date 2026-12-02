@@ -17,6 +17,13 @@ import { t } from 'nsh/i18n'
 import { runningPackage, shellInfo } from 'nsh/updater'
 
 import { errorText } from '../lib/errors'
+import {
+  downloadIconPack,
+  ICON_PACKS,
+  iconPackStatus,
+  refreshIconPackStatuses,
+  type IconPackSource,
+} from '../lib/icon-packs'
 import type { ThemeMode } from '../lib/types'
 import {
   checkForUpdates,
@@ -38,11 +45,13 @@ import {
   pickExistingVaultFile,
   pickNewVaultFile,
   setDeviceUnlock,
+  settingsSectionRequest,
   showError,
   status,
   toast,
   toggleOfflineMode,
   useDefaultVaultFile,
+  type SettingsSection,
 } from '../lib/state'
 import {
   LAYOUT_SCALE_MAX,
@@ -103,9 +112,12 @@ const SECTIONS = [
   { key: 'appearance', titleKey: 'settings.appearance', icon: 'palette' },
   { key: 'security', titleKey: 'settings.security', icon: 'shield' },
   { key: 'vault', titleKey: 'vault.sectionTitle', icon: 'database' },
+  { key: 'icons', titleKey: 'iconPack.title', icon: 'grid' },
   { key: 'update', titleKey: 'update.title', icon: 'refresh' },
-] as const satisfies ReadonlyArray<{ key: string; titleKey: string; icon: IconName }>
-type SectionKey = (typeof SECTIONS)[number]['key']
+] as const satisfies ReadonlyArray<{ key: SettingsSection; titleKey: string; icon: IconName }>
+type SectionKey = SettingsSection
+
+const ICON_PACK_SOURCES: readonly IconPackSource[] = ['github', 'cnb']
 
 /** 布局断点（按窗口可用宽度，而非屏幕分辨率）：
  *  - < 600：手机，单页滚动 + 全宽控件，应用导航在底部（MainScreen）。
@@ -135,6 +147,9 @@ export function SettingsPage() {
   const fullNav = computed(() => platform.idiom !== 'phone' && windowSize().width >= FULL_NAV_MIN)
   const showArt = computed(() => !phone() && windowSize().width >= TWO_COL_MIN)
   const controlClass = computed(() => (phone() ? 'w-full' : CONTROL_WIDTH_CLASS))
+
+  // 图标包状态是本地文件查询，进入设置时刷新一次即可；下载按钮会自行更新。
+  void refreshIconPackStatuses()
 
   // 锚点滚动状态：滚动容器 ref + 各分区顶部偏移 + 当前可见分区。
   let scrollRef: ScrollRef | null = null
@@ -216,6 +231,15 @@ export function SettingsPage() {
       anchors[key]?.reveal({ vertical: 'start', animated: true })
     }
   }
+
+  // 从分类弹窗等外部入口跳来时消费一次请求，等首帧布局完成再滚到目标分区。
+  effect(() => {
+    const request = settingsSectionRequest()
+    if (!request || request.consumed) return
+    request.consumed = true
+    const frame = requestAnimationFrame(() => scrollToSection(request.section))
+    cleanup(() => cancelAnimationFrame(frame))
+  })
 
   effect(() => {
     try {
@@ -671,6 +695,46 @@ export function SettingsPage() {
                   onPress={() => void useDefaultVaultFile()}
                 />
               </View>
+            </SettingsCard>
+          </View>
+
+          {/* 图标资源：内置 30 枚常用图标，完整包由用户按源下载到数据目录。 */}
+          <View ref={anchorRef('icons')} onLayout={(e) => onAnchorLayout('icons', e)} class="gap-4">
+            <SettingsCard>
+              <CardHeader icon="grid" title={t('iconPack.title')} hint={t('iconPack.hint')} />
+              {ICON_PACKS.map((pack) => {
+                const state = iconPackStatus(pack.id)
+                return (
+                  <View class="gap-2 rounded-lg border border-border bg-muted/40 p-3">
+                    <View class="flex-row flex-wrap items-center justify-between gap-2">
+                      <Text class="text-xs font-medium text-foreground">{t(pack.labelKey)}</Text>
+                      <Text class="text-[11px] text-muted-foreground">
+                        {state.installed
+                          ? t('iconPack.installed', {
+                              n: state.count,
+                              size: (state.size / 1048576).toFixed(1),
+                            })
+                          : t('iconPack.notInstalled')}
+                      </Text>
+                    </View>
+                    <View class={phone() ? 'gap-2' : 'flex-row gap-2'}>
+                      {ICON_PACK_SOURCES.map((source) => (
+                        <ActionButton
+                          label={t(pack.downloadKeys[source])}
+                          icon="download"
+                          class={phone() ? 'w-full' : 'flex-1'}
+                          testID={`settings-icon-pack-${pack.id}-${source}`}
+                          disabled={state.busy}
+                          onPress={() => void downloadIconPack(pack.id, source)}
+                        />
+                      ))}
+                    </View>
+                    <If when={state.error}>
+                      <Text class="text-xs text-destructive">{state.error}</Text>
+                    </If>
+                  </View>
+                )
+              })}
             </SettingsCard>
           </View>
 

@@ -119,7 +119,7 @@ pub struct Category {
     pub id: String,
     /// Display name.
     pub name: String,
-    /// Optional `#RRGGBB`.
+    /// Optional `#RRGGBB` or `#RRGGBBAA` (alpha kept when not opaque).
     pub color: Option<String>,
     /// Optional icon name (stored as text; the UI maps it to an emoji).
     pub icon: Option<String>,
@@ -134,7 +134,7 @@ pub struct Category {
 pub struct CategoryInput {
     /// Display name.
     pub name: String,
-    /// Optional `#RRGGBB`.
+    /// Optional `#RRGGBB` or `#RRGGBBAA` (alpha kept when not opaque).
     pub color: Option<String>,
     /// Optional icon name.
     pub icon: Option<String>,

@@ -2,7 +2,7 @@ import { computed, effect, Scroll, signal, Text, token, View, windowSize } from 
 import { Checkbox, Dialog } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { categoryEmoji } from '../lib/category-icons'
+import { categoryIconLabel } from '../lib/category-icons'
 import { errorText } from '../lib/errors'
 import * as native from '../lib/native'
 import { parsePastedEntries, toEntryInput } from '../lib/paste-import'
@@ -55,7 +55,7 @@ export function PasteImportDialog() {
     { value: '', title: t('entry.uncategorized') },
     ...categories().map((category) => ({
       value: category.id,
-      title: `${categoryEmoji(category.icon)} ${category.name}`,
+      title: `${categoryIconLabel(category.icon)} ${category.name}`,
     })),
   ]
 
