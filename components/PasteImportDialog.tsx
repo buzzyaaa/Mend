@@ -2,12 +2,12 @@ import { computed, effect, Scroll, signal, Text, token, View, windowSize } from 
 import { Checkbox, Dialog } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { categoryIconLabel } from '../lib/category-icons'
 import { errorText } from '../lib/errors'
 import * as native from '../lib/native'
 import { parsePastedEntries, toEntryInput } from '../lib/paste-import'
 import type { PasteEntry, PasteFormat } from '../lib/paste-import'
 import { categories, pasteImportOpen, refreshCategories, refreshEntries, toast } from '../lib/state'
+import { CategoryIcon } from './CategoryIcon'
 import { Icon } from './Icon'
 import {
   ActionButton,
@@ -55,9 +55,15 @@ export function PasteImportDialog() {
     { value: '', title: t('entry.uncategorized') },
     ...categories().map((category) => ({
       value: category.id,
-      title: `${categoryIconLabel(category.icon)} ${category.name}`,
+      title: category.name,
     })),
   ]
+  // 与新增条目一致：图标只作为图形显示，找不到图标就只显示分类名。
+  const categoryIcon = (value: string | null) => {
+    if (!value) return null
+    const category = categories().find((item) => item.id === value)
+    return category ? <CategoryIcon icon={category.icon} size={16} /> : null
+  }
 
   function clearAll() {
     raw.set('')
@@ -374,6 +380,7 @@ export function PasteImportDialog() {
               items={categoryItems()}
               value={categoryId()}
               onChange={(value) => categoryId.set(value ? value : null)}
+              iconFor={categoryIcon}
               placeholder={t('entry.uncategorized')}
             />
           </Field>
