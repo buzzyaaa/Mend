@@ -128,6 +128,38 @@ export function shellOutdated(): boolean {
   return isShellOutdated(running.build, shellInfo().build ?? appInfo().build)
 }
 
+/** OTA 代码包相对「当前运行代码的 build」最多允许领先多少。
+ *
+ *  OTA 只换代码不换宿主，包运行在宿主的授权之下；capabilities / 新模块 /
+ *  native 层变更都必须整包重载。发布侧门禁已保证相邻版本兼容，但如果用户
+ *  跳过了中间的整包升级（例如停在 0.6.16 宿主、直接收到 0.6.19 的代码包），
+ *  宿主能力可能落后于新代码 → 启动时崩（0.6.17 事故）。
+ *
+ *  基准取 runningPackage().build ?? shellInfo().build：连续 OTA 的用户由
+ *  shellOutdated() 处理，这里主要防「一直在跑整包、却跳版收到 OTA」的情况。
+ *  发布侧门禁与这道客户端保护是两道独立的防线，缺一不可。 */
+export const MAX_OTA_BUILD_GAP = 1
+
+export function isPackageSkipTooLarge(
+  packageBuild: number | null | undefined,
+  currentBuild: number | null | undefined,
+): boolean {
+  if (packageBuild == null || currentBuild == null) return false
+  return packageBuild - currentBuild > MAX_OTA_BUILD_GAP
+}
+
+/** 当前运行代码的 build：优先 OTA 代码包，否则整包外壳。 */
+function runningBuild(): number | null {
+  return runningPackage()?.build ?? shellInfo().build ?? appInfo().build ?? null
+}
+
+/** OTA 是否可用：排除外壳落后与跳版两种情况，其余交给 nsh 的签名/运行时校验。 */
+function packageAllowed(pkg: { build: number } | null): boolean {
+  if (!pkg) return false
+  if (shellOutdated()) return false
+  return !isPackageSkipTooLarge(pkg.build, runningBuild())
+}
+
 /** Check for an OTA package first, then for a whole-app update. */
 export async function checkForUpdates(): Promise<void> {
   if (updateBusy()) return
@@ -144,8 +176,10 @@ export async function checkForUpdates(): Promise<void> {
   updateApp.set(null)
   updateUpToDate.set(false)
   try {
-    // 外壳落后时跳过 OTA 包、直接查整包，否则原生层永远追不上代码包。
-    const packageUpdate = shellOutdated() ? null : await checkForPackage()
+    // 外壳落后或跳版时跳过 OTA 包、直接查整包：前者原生层追不上，后者宿主
+    // 能力可能落后于新代码（0.6.17 事故）。
+    const found = await checkForPackage()
+    const packageUpdate = packageAllowed(found) ? found : null
     if (packageUpdate) {
       updatePackage.set(packageUpdate)
     } else {
@@ -181,16 +215,22 @@ export async function checkForUpdatesOnStartup(): Promise<void> {
   if (preferences().offline) return
 
   detectReadyPackage()
-  const { updateCheckIntervalDays: days, lastUpdateCheckTs: last, pendingUpdateVersion: pending } =
-    preferences()
-  const resume = pending !== '' || (updatePackageReady() && preferences().packageReadyInstallTs === 0)
+  const {
+    updateCheckIntervalDays: days,
+    lastUpdateCheckTs: last,
+    pendingUpdateVersion: pending,
+  } = preferences()
+  const resume =
+    pending !== '' || (updatePackageReady() && preferences().packageReadyInstallTs === 0)
   // last === 0 表示从未检查过，必定检查一次；days === 0 表示每次启动都查。
   if (!resume && last > 0 && days > 0 && Date.now() - last < days * 86_400_000) return
 
   let target: UpdateTarget | null = null
   try {
-    // 外壳落后时跳过 OTA 包、直接查整包，否则原生层永远追不上代码包。
-    const pkg = shellOutdated() ? null : await checkForPackage()
+    // 外壳落后或跳版时跳过 OTA 包、直接查整包：前者原生层追不上，后者宿主
+    // 能力可能落后于新代码（0.6.17 事故）。
+    const found = await checkForPackage()
+    const pkg = packageAllowed(found) ? found : null
     if (pkg) {
       updatePackage.set(pkg)
       target = 'package'

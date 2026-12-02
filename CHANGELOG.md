@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+## [0.6.19] - 2026-12-02
+
+#### Added
+- **恢复 OTA 并加兼容门禁**：0.6.18 为应急停用了 OTA，0.6.19 恢复，但加两道防线保证「不该发 OTA 的版本不会让客户端出错」：发布流水线新增 `compat` job（`scripts/ota-compat-check.mjs`），比对本次与上一版的 capabilities / `native` / `core` 实质源码 / 新 NSH 模块与 `fetch` / 宿主版本，有变更则清单不带 `package` 字段、不上传 `.nshpkg`，客户端只看到整包更新；客户端新增跳版保护 `isPackageSkipTooLarge()`，OTA 包构建号比当前运行代码高出超过 1（用户跳过中间整包升级）时跳过 OTA 走整包。与原有 `shellOutdated()` 一起构成两道独立防线。
+
 ## [0.6.18] - 2026-12-02
 
 #### Changed

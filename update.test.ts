@@ -1,6 +1,6 @@
 import { expect, test } from 'nsh/test'
 
-import { isShellOutdated } from './lib/update'
+import { isPackageSkipTooLarge, isShellOutdated } from './lib/update'
 
 // OTA 只换代码包不换外壳。代码包 build 高于外壳 build 时必须判为「外壳落后」，
 // 让检查更新改推整包——否则依赖新原生层的能力（开机自启）会一直不可用。
@@ -15,4 +15,20 @@ test('shell is outdated only when a running package is newer than the shell', ()
   // 没有 OTA 代码包（原生安装的应用）：无从比较，不判落后。
   expect(isShellOutdated(null, 31)).toBe(false)
   expect(isShellOutdated(undefined, 31)).toBe(false)
+})
+
+// 跳版保护：用户跳过中间的整包升级时，宿主能力可能落后于新代码所需的
+// 授权（0.6.17 事故），这类 OTA 必须改走整包。相邻版本（差 1）才放行。
+test('OTA package is rejected when it skips builds beyond the running code', () => {
+  // 相邻版本：允许 OTA（0.6.16 宿主 50 → 0.6.17 代码包 51）。
+  expect(isPackageSkipTooLarge(51, 50)).toBe(false)
+  expect(isPackageSkipTooLarge(52, 51)).toBe(false)
+
+  // 跳版：停在 50 的整包用户收到 53 的代码包，中间隔了 51/52 的整包升级。
+  expect(isPackageSkipTooLarge(53, 50)).toBe(true)
+  expect(isPackageSkipTooLarge(52, 50)).toBe(true)
+
+  // 缺 build 信息（开发/测试环境）：不拦，交给 nsh 自身校验。
+  expect(isPackageSkipTooLarge(null, 50)).toBe(false)
+  expect(isPackageSkipTooLarge(53, null)).toBe(false)
 })

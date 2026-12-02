@@ -239,5 +239,5 @@ nsh 安装：Windows 用 `irm https://nsh.dev/install.ps1 | iex`，macOS/Linux �
 - **同步原生调用**：偏好读写、条目 CRUD 仍在引擎线程同步执行；库规模显著增大时需要重新评估（改为 `blocking` + 异步返回）。
 - **免主密码解锁**：开启后数据目录里多一个 `device-unlock.key`（内含 base64 的 DEK 与库 salt），安全性等价于「这台机器的系统账户」——能读该目录的人就能读库。UI 里是显式开关 + 常驻风险提示 + 开启前的高危确认；改主密码会刷新该文件，恢复备份会作废它（salt 不匹配时自动删除并禁用），下次启动退回输主密码。
 - **toast 层级**：`Dialog` 在桌面端是独立原生窗口层，主界面的 `Overlay` 结构上盖不住它。因此 `ModalFrame` 内部挂了一份 `ToastHost`（`Overlay` 会升级到所在 Dialog 的根视图），弹窗打开时再隐藏根层那份（`state.modalOpen`），否则同一句提示会重复出现。
-- **更新链路**：按 nsh 配置应用更新（GitHub Release 压缩包），**只发整包、不发 OTA**（0.6.17 的 OTA 因 capabilities 变更在旧宿主上启动失败，发布流程已移除 `.nshpkg` 与 manifest 的 `package` 字段）。共用 `nsh.json` 的 `"updater"` 与 `latest.json`。发布/清单密钥存为 Actions secrets，私钥不入库；根密钥离线保管。详见 `10-release-update.md`。
+- **更新链路**：按 nsh 配置应用更新（GitHub Release 压缩包）与受门禁控制的 OTA（签名 `.nshpkg`），共用 `nsh.json` 的 `"updater"` 与 `latest.json`。OTA 只在与上一版无兼容性变更时发布（`scripts/ota-compat-check.mjs` 门禁），客户端另有 `shellOutdated()` / `isPackageSkipTooLarge()` 两道保护，避免重演 0.6.17 的旧宿主启动失败。发布/清单密钥存为 Actions secrets，私钥不入库；根密钥离线保管。详见 `10-release-update.md` §7.1。
 - **旧文档**：`01`–`10` 中 Tauri/Vue 段落为历史记录，阅读时以本文件 + `AGENTS.md` 为准。

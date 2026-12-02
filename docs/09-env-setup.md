@@ -136,4 +136,4 @@ npm run format               # Prettier
 
 - 旧版任务曾把 `LOCALAPPDATA`/`TMP`/`TEMP` 重定向到工作区来绕 `os error 5`；改用官方安装的 nsh 后 `LOCALAPPDATA` 不再需要重定向。现在 `TMP`/`TEMP` 由 `.cargo/config.toml`（构建脚本）与 `dev-env.ps1`/`.vscode/tasks.json`（会话）共同保证，`.vscode/tasks.json` 保留 `CARGO_HOME` 与 `RUSTC_STAGE`；`dev-env.ps1` 不再是每个会话的必做步骤。`npm run typecheck` 是 TypeScript 检查的备用入口（`nsh check .` 的 TS 部分与其等价）。
 - 手机打包需要 Android SDK/NDK 或 Xcode；本仓库当前只在 Windows 上验证了桌面与 headless 测试。
-- 发布链路（平台整包、签名 `latest.json` 与 GitHub Release）已配置，但 Windows/Linux/macOS 三端产物与清单签名需在 CI 上完整验证一次；`workflow_dispatch` 仅作流水线自检，正式发版推 `v*` tag。**不发 OTA**：0.6.17 的 OTA 因 capabilities 变更在旧宿主上启动失败，发布流程已移除 `nsh publish`。
+- 发布链路（平台整包、签名 OTA 包、签名 `latest.json` 与 GitHub Release）已配置，但 Windows/Linux/macOS 三端产物与清单签名需在 CI 上完整验证一次；`workflow_dispatch` 仅作流水线自检，正式发版推 `v*` tag。OTA 受 `scripts/ota-compat-check.mjs` 门禁控制：有 capabilities / native / 新模块变更的版次只发整包，避免重演 0.6.17 的旧宿主启动失败（详见 `10-release-update.md` §7.1）。

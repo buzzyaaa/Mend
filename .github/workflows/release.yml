@@ -1,8 +1,10 @@
 name: Release
 
-# 打 `v*` tag 时自动构建桌面端、生成更新清单，并发布到 GitHub Release，
-# 同时把产物镜像到 CNB Release（smybxg/Mend，国内下载加速；更新源仍是 GitHub）。
-# 只发整包更新，不发 OTA（TSX 签名包）：见 manifest job 的说明。
+# 打 `v*` tag 时自动构建桌面端、签名 OTA 代码包、生成更新清单，并发布到
+# GitHub Release，同时把产物镜像到 CNB Release（smybxg/Mend，国内下载加速；
+# 更新源仍是 GitHub）。OTA 受 compat 门禁控制：涉及 capabilities / native /
+# 新 NSH 模块变更的版本只发整包，清单不带 package 字段，客户端不会拿到
+# 跑不起来的代码包。详见 scripts/ota-compat-check.mjs 与 docs/10-release-update.md。
 # workflow_dispatch 只用于验证流水线（不发 Release），正式发版请推 `v*` tag。
 
 on:
@@ -315,15 +317,98 @@ jobs:
             dist-cnb/Mend-cnb.iss
           if-no-files-found: error
 
-  # 不发 OTA 包：0.6.17 的 OTA 把 capabilities（network）变更下发到 0.6.16
-  # 宿主，新包在旧宿主授权下启动失败（窗口/托盘消失）。nsh 的 OTA 只换代码
-  # 不换外壳，capabilities / 新模块 import / native 层变更都必须整包更新。
-  # 因此发布流程只产平台整包与安装器，manifest 不带 package 字段。
+  # OTA 兼容性门禁：比对本次与上版的 capabilities / native / 新 NSH 模块 /
+  # 宿主版本。任一有变 → ota_eligible=false → manifest 不发 OTA，只走整包。
+  compat:
+    name: Check OTA compatibility
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    outputs:
+      ota_eligible: ${{ steps.gate.outputs.ota_eligible }}
+      ota_base: ${{ steps.gate.outputs.ota_base }}
+      ota_reason: ${{ steps.gate.outputs.ota_reason }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run OTA compatibility gate
+        id: gate
+        shell: bash
+        run: node scripts/ota-compat-check.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Report decision
+        shell: bash
+        env:
+          ELIGIBLE: ${{ steps.gate.outputs.ota_eligible }}
+          BASE: ${{ steps.gate.outputs.ota_base }}
+          REASON: ${{ steps.gate.outputs.ota_reason }}
+        run: |
+          echo "OTA eligible: $ELIGIBLE (base: $BASE)"
+          if [ "$ELIGIBLE" = "false" ]; then
+            echo "::notice::OTA disabled this release — $REASON. Whole-app update only."
+          fi
+
+  ot-package:
+    name: Build signed OTA package
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: windows-latest
+    needs: [package, compat]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up NSH
+        uses: ./.github/actions/setup-nsh
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - name: Write release signing secret
+        shell: bash
+        env:
+          NSH_RELEASE_KEY: ${{ secrets.NSH_RELEASE_KEY }}
+        run: |
+          if [ -z "$NSH_RELEASE_KEY" ]; then
+            echo "::error::NSH_RELEASE_KEY secret is missing"
+            exit 1
+          fi
+          mkdir -p keys
+          printf '%s' "$NSH_RELEASE_KEY" > keys/release.secret
+
+      - name: Publish signed package
+        shell: bash
+        run: |
+          VERSION="${APP_VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' nsh.json | head -1)"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "::error::Cannot resolve a semver version (got '$VERSION')"
+            exit 1
+          fi
+          mkdir -p dist
+          nsh publish . \
+            --key keys/release.secret \
+            --cert keys/release.cert \
+            --app-version "$VERSION" --build "$BUILD" \
+            --source-map file \
+            -o "dist/com.mend.app-${BUILD}.nshpkg"
+
+      - name: Upload OTA package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ot-package
+          path: dist/*.nshpkg
+          if-no-files-found: error
+
   manifest:
     name: Manifest and publish release
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-    needs: [package]
+    needs: [package, ot-package, compat]
 
     steps:
       - uses: actions/checkout@v4
@@ -339,6 +424,26 @@ jobs:
           merge-multiple: true
           path: dist
 
+      # 门禁放行才把 OTA 包写进 manifest；否则清单没有 package 字段，
+      # 客户端只会看到整包更新，不会尝试运行旧宿主跑不动的代码包。
+      - name: Decide OTA package argument
+        id: ota
+        shell: bash
+        env:
+          ELIGIBLE: ${{ needs.compat.outputs.ota_eligible }}
+          BUILD: ${{ env.BUILD }}
+        run: |
+          if [ "$ELIGIBLE" = "true" ]; then
+            pkg="dist/com.mend.app-${BUILD}.nshpkg"
+            [ -s "$pkg" ] || { echo "::error::OTA eligible but package missing: $pkg"; exit 1; }
+            echo "package_arg=--package=$pkg" >> "$GITHUB_OUTPUT"
+            echo "publish_ota=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "package_arg=" >> "$GITHUB_OUTPUT"
+            echo "publish_ota=false" >> "$GITHUB_OUTPUT"
+            rm -f dist/*.nshpkg
+          fi
+
       - name: Write update signing secret
         shell: bash
         env:
@@ -353,6 +458,9 @@ jobs:
 
       - name: Generate signed manifests
         shell: bash
+        env:
+          PACKAGE_ARG: ${{ steps.ota.outputs.package_arg }}
+          PUBLISH_OTA: ${{ steps.ota.outputs.publish_ota }}
         run: |
           shopt -s nullglob
           # 原版归档名是 Mend-<version>-<os>-<arch>，CNB 版是 Mend-cnb-<version>-*。
@@ -363,13 +471,19 @@ jobs:
             echo "::error::Missing platform archives (gh=${#gh_archives[@]}, cnb=${#cnb_archives[@]})"
             exit 1
           fi
+          # PACKAGE_ARG 为空时 manifest 没有 package 字段，客户端只走整包更新；
+          # 非空时形如 --package=dist/com.mend.app-<build>.nshpkg，通过数组安全展开。
+          package_args=()
+          [ -n "$PACKAGE_ARG" ] && package_args+=("$PACKAGE_ARG")
+          echo "OTA package: ${PUBLISH_OTA} ${PACKAGE_ARG:-<none>}"
+
           # 原版清单：URL 相对清单存放位置（GitHub updater 从该 release 取包）。
-          # 不带 --package：manifest 没有 package 字段，客户端只走整包更新。
           nsh update-manifest "${gh_archives[@]}" \
+            "${package_args[@]}" \
             --notes CHANGELOG.md \
             --key keys/update.secret \
             -o dist
-          # CNB 清单：--base-url 把所有平台包地址改写成 CNB Release 直链；
+          # CNB 清单：--base-url 把所有平台包和 OTA 包地址改写成 CNB Release 直链；
           # 装了 CNB 版的用户全流程不出 CNB。
           # 关键：nsh 运行时把 .sig 地址写死为「清单所在目录/latest.json.sig」，
           # 与清单文件名无关。所以 CNB Release 上的清单必须叫 latest.json，
@@ -380,6 +494,7 @@ jobs:
           #   dist/latest-cnb.json(.sig)      → 旧版 0.6.9 CNB app 固化地址 + GitHub 存档
           mkdir -p dist-cnb-manifest
           nsh update-manifest "${cnb_archives[@]}" \
+            "${package_args[@]}" \
             --notes CHANGELOG.md \
             --key keys/update.secret \
             --base-url "https://cnb.cool/smybxg/Mend/-/releases/latest/download" \
@@ -402,23 +517,26 @@ jobs:
           }
           node -e '
             const fs = require("fs");
+            const publishOta = process.env.PUBLISH_OTA === "true";
             const gh = JSON.parse(fs.readFileSync("dist/latest.json", "utf8"));
             const cnb = JSON.parse(fs.readFileSync("dist/latest-cnb.json", "utf8"));
-            // 原版清单里平台包是相对名 Mend-<ver>-<os>-<arch>.{zip,tar.gz}；
-            // CNB 清单是 https://cnb.cool/... 绝对直链。不再有 OTA 包字段。
-            const isRelativeName = (u) => /^Mend/.test(u);
+            // 原版清单里平台包是相对名 Mend-<ver>-<os>-<arch>.{zip,tar.gz}，
+            // OTA 包是相对名 com.mend.app-<build>.nshpkg；CNB 清单两种都是
+            // https://cnb.cool/... 绝对直链。两种形态都合法。
+            const isRelativeName = (u) => /^Mend/.test(u) || /^com\.mend\.app-.*\.nshpkg$/.test(u);
             for (const [name, m] of [["latest.json", gh], ["latest-cnb.json", cnb]]) {
-              if (m.package) throw new Error(`${name}: OTA package must not be published`);
-              const urls = Object.values(m.platforms).map((p) => p.url);
+              if (publishOta && !m.package) throw new Error(`${name}: OTA eligible but no package field`);
+              if (!publishOta && m.package) throw new Error(`${name}: OTA disabled but package field present`);
+              const urls = [...Object.values(m.platforms).map((p) => p.url), ...(m.package ? [m.package.url] : [])];
               if (urls.some((u) => !u || (!u.startsWith("http") && !isRelativeName(u)))) {
                 throw new Error(`${name}: bad url in manifest: ${JSON.stringify(urls)}`);
               }
             }
-            const cnbUrls = Object.values(cnb.platforms).map((p) => p.url);
+            const cnbUrls = [...Object.values(cnb.platforms).map((p) => p.url), ...(cnb.package ? [cnb.package.url] : [])];
             if (!cnbUrls.every((u) => u.startsWith("https://cnb.cool/smybxg/Mend/-/releases/"))) {
               throw new Error("CNB manifest contains non-CNB download urls");
             }
-            console.log("manifests ok: github", Object.keys(gh.platforms).join(","), "| cnb", Object.keys(cnb.platforms).join(","));
+            console.log("manifests ok: github", Object.keys(gh.platforms).join(","), "| cnb", Object.keys(cnb.platforms).join(","), "| ota", publishOta);
           '
 
       # cnb-sync 只下载 workflow artifacts；manifest 不上传的话镜像会缺清单。
@@ -433,6 +551,15 @@ jobs:
             dist/latest-cnb.json.sig
             dist/cnb/latest.json
             dist/cnb/latest.json.sig
+          if-no-files-found: error
+
+      # 门禁放行时把 OTA 包作为独立 artifact 传给 cnb-sync。
+      - name: Upload OTA package for sync
+        if: steps.ota.outputs.publish_ota == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ota-package-release
+          path: dist/*.nshpkg
           if-no-files-found: error
 
       # 只在 tag 推送时发 Release；手动触发不会把产物挂到分支名上。
@@ -452,13 +579,15 @@ jobs:
             Existing vaults in the application data directory open as-is.
 
             Packages prefixed Mend-cnb- use CNB as their update source;
-            all other packages use GitHub. Updates are whole-app only (no OTA).
+            all other packages use GitHub. OTA packages are published only
+            when this release is compatible with the previous shell.
             Full icon packs are separate release assets; download them in
             Settings > Icon packs if you want more than the 30 bundled icons.
           files: |
             dist/*.tar.gz
             dist/*.zip
             dist/Mend-*-setup.exe
+            dist/*.nshpkg
             dist/latest.json
             dist/latest.json.sig
             dist/latest-cnb.json
@@ -501,9 +630,13 @@ jobs:
           # 只是下载加速，更新仍走 GitHub。
           # dist/cnb/latest.json 上传后 basename 即 latest.json，与签名配套。
           # dist/latest-cnb.* 保留为旧版 0.6.9 CNB app 的固化地址（内容相同）。
+          # OTA 包仅在 compat 门禁放行时随产物同步到 CNB Release。
+          shopt -s nullglob
+          ota_files=(dist/*.nshpkg)
           node scripts/sync-cnb-release.mjs smybxg/Mend "${{ github.ref_name }}" \
             dist/*.zip dist/*.tar.gz \
             "dist/Mend-$VERSION-setup.exe" "dist/Mend-cnb-$VERSION-setup.exe" \
+            "${ota_files[@]}" \
             dist/cnb/latest.json dist/cnb/latest.json.sig \
             dist/latest-cnb.json dist/latest-cnb.json.sig \
             icon-packs/category-icons-soft3d.json \
