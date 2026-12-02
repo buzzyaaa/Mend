@@ -3,7 +3,6 @@ import { Dialog, Switch, Tab, Tabs, TextView } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import { errorText } from '../lib/errors'
-import { categoryIconLabel } from '../lib/category-icons'
 import {
   categories,
   confirm,
@@ -30,6 +29,7 @@ import {
   MODAL_CLASS,
   ModalFrame,
 } from './ui'
+import { CategoryIcon } from './CategoryIcon'
 
 function emptyForm(categoryId: string | null): EntryInput {
   return {
@@ -207,9 +207,15 @@ export function EntryEditor(props: { state: EntryEditorState }) {
     { value: '', title: t('entry.uncategorized') },
     ...categories().map((category) => ({
       value: category.id,
-      title: `${categoryIconLabel(category.icon)} ${category.name}`,
+      title: category.name,
     })),
   ]
+  // 下拉里只把图标当图形显示，不再把图标名拼进文字；找不到图标就只显示分类名。
+  const categoryIcon = (value: string | null) => {
+    if (!value) return null
+    const category = categories().find((item) => item.id === value)
+    return category ? <CategoryIcon icon={category.icon} size={16} /> : null
+  }
 
   const body = (
     <View class="gap-3">
@@ -264,6 +270,7 @@ export function EntryEditor(props: { state: EntryEditorState }) {
                 <SelectField
                   items={categoryItems}
                   value={form().categoryId ?? null}
+                  iconFor={categoryIcon}
                   onChange={(value) =>
                     form.update((current) => ({
                       ...current,

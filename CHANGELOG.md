@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [0.6.18] - 2026-12-02
+
+#### Changed
+- **停用 OTA，只发整包更新**：0.6.17 的 OTA 包把 capabilities（`network`）变更下发到 0.6.16 宿主，nsh 的 OTA 只换代码不换外壳、宿主按自身白名单授权，导致新包启动失败（窗口与托盘消失、只剩一个进程）。发布流水线删除 `ot-package` job，`nsh update-manifest` 不再传 `--package`，清单无 `package` 字段，GitHub / CNB Release 不再上传 `.nshpkg`。以后涉及 capabilities / 新模块 import / native 层变更的版次只能用整包发布。
+
+#### Fixed
+- **条目编辑的分类下拉显示图标名文字**：下拉项曾把 `categoryIconLabel()` 拼进标题，显示成「briefcase 工作」。现在 `SelectField` 支持可选 `iconFor` 插槽，分类下拉改为「图标 + 分类名」：有图标资源画彩色 SVG/emoji，没有就只显示分类名，不再显示图标名。
+- **图标包下载报 `filesystem write ... is not granted by capabilities.fs.write`**：`nsh.json` 的 `capabilities` 是白名单，上一轮只补了 GitHub / CNB 的 `network` host，漏了文件读写授权。现在声明 `fs.read` / `fs.write` 均为 `${dataDir}/icon-packs`，`mkdir/writeFile/rename/unlink`（写）与 `exists/stat/readFile`（读，含读取已下载的包）都能访问该子目录；权限范围限定在图标包目录，不放开整个数据目录。
+
 ## [0.6.17] - 2026-12-02
 
 #### Added

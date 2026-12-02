@@ -1,13 +1,12 @@
 # 10 · 发布、应用更新与 OTA（0.4.0 / Native Shell）
 
-> 0.4.0 已移除 Tauri，发布与更新改为 Native Shell 的 `nsh package`、`nsh publish`、`nsh update-manifest`。
-> 应用更新（整包替换）与 OTA（TSX 签名包）共用 `nsh.json` 的 `"updater"` 配置与同一份 `latest.json`。
+> 0.4.0 已移除 Tauri，发布与更新改为 Native Shell 的 `nsh package`、`nsh update-manifest`。
+> **0.6.17 起只发整包更新（整包替换），不再发 OTA**——原因见 §8；应用更新读 `nsh.json` 的 `"updater"` 配置与同一份 `latest.json`。下面的 OTA 段落是历史机制说明，便于理解旧版本行为与回滚判断，不代表当前发布流程。
 
 ## 1. 更新模型
 
-- **应用更新**：检查并下载平台压缩包（Windows zip、Linux/macOS tar.gz），替换应用并重启。`checkForUpdate` / `downloadUpdate` / `installAndRestart`。
-- **OTA 更新**：只下发签名包（`.nshpkg`，内容为 TSX + 资源），应用下次启动时运行。`checkForPackage` / `downloadPackage` / `restartToPackage`。
-- 发布清单时可以同时包含两者：应用先检查包，再检查整包。界面在设置里按顺序检查并显示可用更新。
+- **应用更新（当前唯一通道）**：检查并下载平台压缩包（Windows zip、Linux/macOS tar.gz），替换应用并重启。`checkForUpdate` / `downloadUpdate` / `installAndRestart`。
+- **OTA 更新（已停用）**：曾下发签名包（`.nshpkg`，内容为 TSX + 资源），应用下次启动时运行。`checkForPackage` / `downloadPackage` / `restartToPackage`。因 capabilities 变更无法在旧宿主上生效，发布流程不再产出 `.nshpkg`，清单也不再带 `package` 字段；客户端这些 API 保留以兼容旧清单。
 - 校验：清单签名、应用 id、版本只升不降、HTTPS、压缩包大小与 SHA-256、包签名与根证书、构建号（回滚保护）。
 
 ## 2. 一次性密钥配置
@@ -69,15 +68,15 @@ nsh certify --root keys/root.secret --key keys/release.pub \
    - Linux：安装 `libgtk-4-dev clang libwebkitgtk-6.0-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`。
    - macOS：`rustup target add aarch64-apple-darwin x86_64-apple-darwin`。
    - 体积优化：`package` job 用 `CARGO_PROFILE_RELEASE_OPT_LEVEL=z` / `CARGO_PROFILE_RELEASE_LTO=thin` / `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1` 覆盖 nsh 为 mixed app 生成的 host 工程默认 release profile（该工程没有 `[profile.release]`，默认 opt-level=3 且无 LTO）。实测 `Mend.exe` 63,052,288 → 28,491,264 B，更新 zip 32,173,173 → 17,558,159 B（本地 `nsh package` 全流程构建约 16 分钟）。Windows 的带版本号更新包在 `nsh package` 之后再用 7-Zip 的 `-tzip -mx=9` 重压（仍是标准 deflate zip，更新器可直接用），再降到 16,418,808 B；CNB 变体同样处理，且两份归档都过 `7z t` 校验后才上传。合计比原包小约 15.8MB（-49%）。
-2. **ot-package**：在 Windows 上运行 `nsh publish`，用 `NSH_RELEASE_KEY` / `NSH_RELEASE_CERT` 签名，产出 `dist/com.mend.app-<build>.nshpkg`。两个版本共用这一份 OTA 包——更新源不在 OTA 包里，而在各 app 外壳的 `.nsh-updater.json`（见下文）。
-3. **package（CNB 变体）**：每个平台除原版外再打一份——临时把 `nsh.json` 的 `updater` 从 `github` 改成 `url`（指向 CNB 的 **`latest.json`**，见下方签名约束），**不带 `--name`** 打包到 `dist-cnb` 后恢复 `nsh.json`，再把产物文件名改成 `Mend-cnb-<version>-<os>-<arch>.<ext>`（平台标识仍在末尾，`update-manifest` 能识别）。**不能传 `--name Mend.cnb`**：nsh 会把它同时用于包内可执行文件（`Mend.cnb/Mend.cnb.exe`），而更新器按运行中 app 的 `Mend.exe` 校验新包，安装时报 `the archive has no Mend.exe`；只改外部文件名、保持包内名称不变才能正常更新。CI 会断言 Windows 归档含 `Mend/Mend.exe`。**更新源会固化进 bundle 的 `nsh-updater.json`**，所以 CNB 版用户从 CNB 取更新与 OTA。Windows 安装器同样编译两份：`Mend-<version>-setup.exe`（原版）与 `Mend-cnb-<version>-setup.exe`（CNB 版，`patch-installer.mjs` 第三参 `cnb`）。
+2. **（已停用）ot-package**：曾在 Windows 上运行 `nsh publish`，用 `NSH_RELEASE_KEY` / `NSH_RELEASE_CERT` 签名产出 `dist/com.mend.app-<build>.nshpkg`。0.6.17 起该 job 已删除，原因见 §8。
+3. **package（CNB 变体）**：每个平台除原版外再打一份——临时把 `nsh.json` 的 `updater` 从 `github` 改成 `url`（指向 CNB 的 **`latest.json`**，见下方签名约束），**不带 `--name`** 打包到 `dist-cnb` 后恢复 `nsh.json`，再把产物文件名改成 `Mend-cnb-<version>-<os>-<arch>.<ext>`（平台标识仍在末尾，`update-manifest` 能识别）。**不能传 `--name Mend.cnb`**：nsh 会把它同时用于包内可执行文件（`Mend.cnb/Mend.cnb.exe`），而更新器按运行中 app 的 `Mend.exe` 校验新包，安装时报 `the archive has no Mend.exe`；只改外部文件名、保持包内名称不变才能正常更新。CI 会断言 Windows 归档含 `Mend/Mend.exe`。**更新源会固化进 bundle 的 `nsh-updater.json`**，所以 CNB 版用户从 CNB 取整包更新。Windows 安装器同样编译两份：`Mend-<version>-setup.exe`（原版）与 `Mend-cnb-<version>-setup.exe`（CNB 版，`patch-installer.mjs` 第三参 `cnb`）。
 4. **manifest**：下载全部产物，用 `NSH_UPDATE_KEY` 运行两次 `nsh update-manifest`，生成**两份带签名的清单**：
    - `latest.json`（+ `.sig`）：原版归档 `Mend-<version>-*`，下载 URL 相对清单位置（GitHub updater 从该 tag 的 Release 取包）。**只发 GitHub Release，不同步到 CNB。**
-   - CNB 清单：CNB 归档 `Mend-cnb-*`，加 `--base-url https://cnb.cool/smybxg/Mend/-/releases/latest/download`，所有平台包与 OTA 包地址都是 CNB 直链。生成到独立目录后复制三份：`dist/cnb/latest.json(.sig)`（发 CNB Release，**文件名必须是 `latest.json`**）、`dist/latest-cnb.json(.sig)`（发 GitHub 存档 + 兼容已装的 0.6.9 CNB 版固化地址）。三份清单字节相同，`cmp` 断言兜底。
+   - CNB 清单：CNB 归档 `Mend-cnb-*`，加 `--base-url https://cnb.cool/smybxg/Mend/-/releases/latest/download`，所有平台包地址都是 CNB 直链。生成到独立目录后复制三份：`dist/cnb/latest.json(.sig)`（发 CNB Release，**文件名必须是 `latest.json`**）、`dist/latest-cnb.json(.sig)`（发 GitHub 存档 + 兼容已装的 0.6.9 CNB 版固化地址）。三份清单字节相同，`cmp` 断言兜底。
    归档 glob 只收 `*.zip` / `*.tar.gz`，安装器不进清单（updater 只接受 zip/tar.gz）。密钥与 `publicKey` 不匹配时 nsh 只写 json 不写 `.sig` 却退出 0，job 里有四份文件的存在性断言兜底。
-5. **publish**：用 `softprops/action-gh-release` 把两个版本的平台包、安装器、OTA 包、两份清单及其签名都上传到该 tag 的 GitHub Release；`cnb-sync` 把产物 + **CNB 清单**同步到 CNB Release（CNB 上的 `latest.json` 是 CNB 清单，不是原版清单）。`icon-packs/` 下的两个完整图标包（`.json` 与 `.json.br`）也同时挂到两边的 Release，文件名固定，供设置页四个下载按钮使用（`releases/latest/download/<文件名>`）；它们不参与更新清单签名。
+5. **publish**：用 `softprops/action-gh-release` 把两个版本的平台包、安装器、两份清单及其签名都上传到该 tag 的 GitHub Release；`cnb-sync` 把产物 + **CNB 清单**同步到 CNB Release（CNB 上的 `latest.json` 是 CNB 清单，不是原版清单）。`icon-packs/` 下的两个完整图标包（`.json` 与 `.json.br`）也同时挂到两边的 Release，文件名固定，供设置页四个下载按钮使用（`releases/latest/download/<文件名>`）；它们不参与更新清单签名。
 
-版本与构建号：`nsh package` / `nsh publish` 使用 tag 版本（去掉前缀 `v`）和 `github.run_number` 作为构建号；同一发布的整包与 OTA 包使用相同构建号。
+版本与构建号：`nsh package` 使用 tag 版本（去掉前缀 `v`）和 `github.run_number` 作为构建号。清单不带 `--package`，因此没有 `package` 字段，客户端只会发现整包更新。
 
 **外壳版本锁定（`NSH_VERSION`）**：CI 通过 `NSH_VERSION=v0.7.2`（workflow 顶层 env，install.ps1 / install.sh 都读它）安装与本地开发、`.nsh/types`、docs 一致的 nsh。历史坑：nsh 0.7.0 外壳在**打包（非 dev）环境**下 `Tray.set` 不生效——托盘图标从未被添加（Windows `NotifyIconSettings` 注册表无该 exe 记录），dev 模式正常；0.7.1 打包版又出现任务栏图标退回通用图标，0.7.2 修好了 Windows 窗口图标。升级到新外壳版本前，必须先在本地 `nsh package` 产物上回归：托盘出现（含隐藏图标溢出区）、任务栏图标、关闭按钮行为、托盘菜单召回。
 
@@ -98,16 +97,18 @@ nsh update-manifest dist\windows\*.zip \
 
 ## 7. 应用内界面
 
-设置页“更新”区块：显示当前外壳版本/构建号/运行时，点击“检查更新”；发现 OTA 包时显示版本、构建号与说明，点击“下载并应用代码包”；否则发现整包更新时显示版本与说明，点击“立即更新”。下载进度用进度条展示；失败显示错误。
+设置页“更新”区块：显示当前版本/构建号/运行时，点击“检查更新”；发现整包更新时显示版本与说明，点击“立即更新”。下载进度用进度条展示；失败显示错误。**当前发布的清单没有 `package` 字段，不会再出现“下载并应用代码包”**；历史 OTA 代码包运行时版本卡分两行显示「外壳版本 / 正在运行代码包」的逻辑保留用于兼容旧清单。
 
-OTA 代码包运行时，版本卡如实分两行显示「外壳版本」与「正在运行代码包」（标题栏显示后者，即用户真正运行的代码版本）。当检测到代码包构建号高于外壳（外壳落后）时：版本卡加提示说明部分新功能暂不可用；「检查更新」跳过 OTA 包直接查整包，引导用户装完整包把外壳升上来；依赖新原生层的开关（如开机自启）在旧外壳上禁用并说明原因。原生能力探测用 `native.autoStartAvailable()`（`typeof Vault.autoStartEnabled === 'function'`），避免旧外壳缺方法时抛错。
+## 7.1 为什么停用 OTA（0.6.17 事故）
+
+0.6.17 的 OTA 包从头字段看 `capabilities.network.hosts` 从 0.6.16 的 `[]` 变成四个 host，并首次引入 `?url` 资源、`fetch` 与 `fs/promises` import。nsh 的规则是：包的能力只是声明，**实际运行在宿主的授权之下**（`skills/nsh/references/tooling.md`：「A host may grant less」、`mixed.md`：「A package also runs under the host's capability grants」）；首次 import 新 NSH 模块或 capabilities 变更**必须整包重载，不能用 patch**（`tooling.md` 的「Full reload instead」）。OTA 只换代码不换外壳，0.6.16 宿主按自己的无 network 白名单授权 → 新包启动加载失败，窗口和托盘消失、只剩一个进程；用户手动装 0.6.17 整包升级宿主后恢复。因此发布流程改为**只发整包**：`release.yml` 删除 `ot-package` job，`nsh update-manifest` 不带 `--package`、清单无 `package` 字段，GitHub / CNB Release 不再上传 `.nshpkg`。以后凡涉及 capabilities、新 NSH 模块 import 或 native 层变更的版次，只能用整包发布。
 
 ## 8. 注意事项
 
 - 每次发布都要提高构建号；旧构建号的包会被拒绝（回滚保护）。
 - GitHub 上 draft 或 prerelease 的 Release 不会被应用更新器读取。
-- OTA 包受 `minRuntime` 限制：较旧运行时会拒绝需要新运行时的包。默认 `minRuntime` 为发布所用 nsh 版本；当前使用 0.7.2。
-- **OTA 只换代码包，不换外壳（含 Rust 原生层）**。`minRuntime` 比的是 nsh 运行时版本，不是应用构建号；`checkForPackage` 也只比构建号与 `minRuntime`，不检查外壳版本下限。因此凡是新增/改动了 `native/` 的能力（如 0.6.3 的开机自启），只发 OTA 包会让用户停在「新代码 + 旧外壳」的组合，新方法调用直接失败。客户端侧用 `shellOutdated()`（`runningPackage().build > shellInfo().build`）识别这种状态：检查更新时跳过 OTA 包改推整包，设置页版本卡提示需装完整包，依赖新原生方法的开关禁用。**发版含原生层变更时，务必确保整包可用**，不要指望 OTA 覆盖外壳。
+- **（已停用）OTA 包受 `minRuntime` 限制**：较旧运行时会拒绝需要新运行时的包；默认 `minRuntime` 为发布所用 nsh 版本（0.7.2）。当前清单不带 `package` 字段，这条只对历史 OTA 包有效。
+- **（已停用）OTA 只换代码包，不换外壳（含 Rust 原生层）**：`minRuntime` 比的是 nsh 运行时版本，不是应用构建号；`checkForPackage` 也不检查外壳版本下限。新增/改动 `native/` 能力时只发 OTA 会停在「新代码 + 旧外壳」组合。客户端 `shellOutdated()` 的识别逻辑保留以兼容旧清单，但**当前发布流程不再产出 OTA 包**，详见 §7.1。
 - 证书默认 365 天，到期前需重新 `nsh certify` 并更新 `NSH_RELEASE_CERT`。
 - 若发布密钥泄露，用 `nsh revoke` 签发吊销列表并重新发布。
 
@@ -117,8 +118,8 @@ OTA 代码包运行时，版本卡如实分两行显示「外壳版本」与「�
 
 GitHub 是唯一构建源；CNB（`cnb.cool/smybxg/Mend`）既是 Release 产物镜像，也为 **CNB 版安装包**提供更新源。nsh updater 是单源配置（`github` 或 `url`），没有双源竞速，不做「哪个快用哪个」。产品内提供两种下载，互不混用：
 
-- **原版**（`Mend-*`）：`updater.github = buzzyaaa/Mend`，从 GitHub Release 的 `latest.json` 取更新与 OTA。CNB 上镜像的原版包也保留这一配置（国内下载加速，但更新仍走 GitHub）。
-- **CNB 版**（`Mend-cnb-*`）：打包时把 `updater` 改成 `url = https://cnb.cool/smybxg/Mend/-/releases/latest/download/latest.json`，固化进 bundle。从 CNB Release 的 `latest.json` 取更新（签名 `latest.json.sig` 配套），清单里平台包与 OTA 包地址全为 CNB 直链，全流程不出 CNB。GitHub Release 与 CNB Release 都提供这份包。已装的 0.6.9 CNB 版固化的是旧地址 `latest-cnb.json`，CNB Release 上保留同名副本（内容与 `latest.json` 字节一致），因此也能继续收到更新，无需重装。
+- **原版**（`Mend-*`）：`updater.github = buzzyaaa/Mend`，从 GitHub Release 的 `latest.json` 取整包更新。CNB 上镜像的原版包也保留这一配置（国内下载加速，但更新仍走 GitHub）。
+- **CNB 版**（`Mend-cnb-*`）：打包时把 `updater` 改成 `url = https://cnb.cool/smybxg/Mend/-/releases/latest/download/latest.json`，固化进 bundle。从 CNB Release 的 `latest.json` 取整包更新（签名 `latest.json.sig` 配套），清单里平台包地址全为 CNB 直链，全流程不出 CNB。GitHub Release 与 CNB Release 都提供这份包。已装的 0.6.9 CNB 版固化的是旧地址 `latest-cnb.json`，CNB Release 上保留同名副本（内容与 `latest.json` 字节一致），因此也能继续收到更新，无需重装。
 - **包内可执行文件名不能改**（0.6.11 踩坑）：CNB 变体只换外部文件名和 `updater.url`，包内必须是 `Mend/Mend.exe`（Windows）/ `Mend`（Linux），否则更新器按运行中的 `Mend.exe` 校验失败，报 `the archive has no Mend.exe`。0.6.11 的 CNB 包因 `--name Mend.cnb` 全部带错名，只能靠后续版本整包更新覆盖；已装的 CNB 版用户升级到修复版即可，无需重装。
 - **安装器要清掉旧变体身份**（0.6.10/0.6.11 踩坑）：nsh 生成的 `.iss` 里，`AppName` / `DefaultDirName` / `UninstallDisplayName` / 快捷方式名都跟着 `name` 走，但 `AppId`（`com.mend.app`）与快捷方式的 `AppUserModelID` 是固定的。`--name Mend.cnb` 那一版因此留下 `Mend.cnb.exe`、`Mend.cnb.lnk` 和 `DisplayName=Mend.cnb` 的卸载项，而它们绑的 AUMID 与正式版相同。此后用应用内更新升到新版只换 exe 与 `nsh/`，安装器写下的那套身份不会被重写——系统里同时存在两个同 AUMID 的快捷方式时，任务栏可能挑中旧的：名字显示 `Mend.cnb`，图标按指向的 `Mend.cnb.exe` 去取（文件已被覆盖删除），于是退回通用图标。`scripts/patch-installer.mjs` 现在给 `[InstallDelete]` 追加清理（旧 exe、开始菜单/桌面/任务栏固定里的 `Mend.cnb.lnk`），覆盖安装一次即恢复 `Mend` 身份。
 

@@ -111,7 +111,8 @@ SQLite 单文件（应用层字段加密）
 
 **分类图标**：新增/编辑分类的选择器用 `with icons Soft 3D`（1000 枚 MIT 彩色图标，来源见 `assets/category-icons-soft3d.NOTICE.md`），上方按英文图标名搜索、下方 40 枚一页分页。图标以 `soft3d:<name>` 存进 `categories.icon`（不带前缀的旧 Material 名仍按原 emoji 显示，无需迁移）；内置资源是 `assets/category-icons-soft3d-core.json`（常用 30 枚），完整 1000 枚在 `icon-packs/category-icons-soft3d.json(.br)`；两者同为 icones bag 格式 `[{name, svg}]`，由 `node scripts/gen-soft3d-icons.mjs` 从 npm 包生成。core 作为**独立资源**随包发布、不进 bundle；完整包随 Release 发布、由用户在设置里下载到数据目录。`lib/soft3d-icons.ts` 用 `?url` 导入 core，再尝试叠加本地完整包；首次打开分类弹窗或首次渲染 `soft3d:` 图标时才解析；`data:image/svg+xml,...` URI 只给真正画出来的图标惰性生成并缓存。默认零网络请求（读的是本地资源）；只有用户主动下载完整包时才联网。未用到图标时连解析都不会发生。
 
-- **网络出口**：`Vault.fetchSiteIcons(limit)` 在 `nsh_core::prelude::blocking` 里用 ureq 抓取，直达条目自己填写的站点；TSX 侧的联网只有「检查更新」和用户主动点击的「图标资源下载」（GitHub / CNB，`nsh.json` 显式授予这两个 host）。默认不请求，离线模式会拦住更新检查与图标包下载。站点图标请求复用 `system_proxy::apply()` 注入的系统代理。
+- **网络出口**：`Vault.fetchSiteIcons(limit)` 在 `nsh_core::prelude::blocking` 里用 ureq 抓取，直达条目自己填写的站点；TSX 侧的联网只有「检查更新」和用户主动点击的「图标资源下载」（GitHub / CNB，`nsh.json` 显式授予这两个 host；GitHub 下载会 302 到 `*.githubusercontent.com`，也已覆盖）。默认不请求，离线模式会拦住更新检查与图标包下载。站点图标请求复用 `system_proxy::apply()` 注入的系统代理。
+- **图标包的本地读写权限**：nsh 的 `capabilities` 是白名单，有这个键就只放行列出的项。`fs` 用 `read` / `write` 两组根目录授权，支持 `${dataDir}` 占位符（由宿主解析到本应用数据目录），不支持 `*` 通配符与 `..` 穿越。`mkdir/writeFile/rename/unlink` 需要 `fs.write`，`exists/stat/readFile`（包括读取已下载的包、进设置页刷新状态）需要 `fs.read`；本项目只授予 `${dataDir}/icon-packs`，不放开整个数据目录。以后新增本地文件读写，必须同步补对应 root，否则会报 `filesystem write/read of '<path>' is not granted by capabilities.fs.write/read`（该拒绝在开发态同样生效）。
 - **禁止第三方图标服务**：Google s2 / DuckDuckGo icon 之类的接口会把整份站点清单交给一家公司，对密码管理器是实质泄露。
 - **抓取策略**：先读首页 `<link rel="icon|apple-touch-icon">`（按 sizes 排序，优先 PNG），再退回 `/favicon.ico`；只接受 PNG/JPEG/GIF/WebP/SVG（ICO 用 `image` crate 转 PNG，因为 Linux 无法直接渲染 ICO），单张 ≤96KB，`MAX_ICON_SIDE=96`。
 - **入口校验**：入队与读缓存前都先过 `icons::parse_site`——只认点号分隔的域名、IPv4/IPv6 字面量与 `localhost`；裸词（`fa`、`intranet`）这类误输入直接跳过，不发请求也不留失败记录。老版本遗留的非法行在抓取时由 `db::prune_site_icons` 顺手剔除。
@@ -238,5 +239,5 @@ nsh 安装：Windows 用 `irm https://nsh.dev/install.ps1 | iex`，macOS/Linux �
 - **同步原生调用**：偏好读写、条目 CRUD 仍在引擎线程同步执行；库规模显著增大时需要重新评估（改为 `blocking` + 异步返回）。
 - **免主密码解锁**：开启后数据目录里多一个 `device-unlock.key`（内含 base64 的 DEK 与库 salt），安全性等价于「这台机器的系统账户」——能读该目录的人就能读库。UI 里是显式开关 + 常驻风险提示 + 开启前的高危确认；改主密码会刷新该文件，恢复备份会作废它（salt 不匹配时自动删除并禁用），下次启动退回输主密码。
 - **toast 层级**：`Dialog` 在桌面端是独立原生窗口层，主界面的 `Overlay` 结构上盖不住它。因此 `ModalFrame` 内部挂了一份 `ToastHost`（`Overlay` 会升级到所在 Dialog 的根视图），弹窗打开时再隐藏根层那份（`state.modalOpen`），否则同一句提示会重复出现。
-- **更新链路**：已按 nsh 配置应用更新（GitHub Release 压缩包）与 OTA（签名 `.nshpkg`），共用 `nsh.json` 的 `"updater"` 与 `latest.json`。发布密钥/清单密钥存为 Actions secrets，私钥不入库；根密钥离线保管。详见 `10-release-update.md`。
+- **更新链路**：按 nsh 配置应用更新（GitHub Release 压缩包），**只发整包、不发 OTA**（0.6.17 的 OTA 因 capabilities 变更在旧宿主上启动失败，发布流程已移除 `.nshpkg` 与 manifest 的 `package` 字段）。共用 `nsh.json` 的 `"updater"` 与 `latest.json`。发布/清单密钥存为 Actions secrets，私钥不入库；根密钥离线保管。详见 `10-release-update.md`。
 - **旧文档**：`01`–`10` 中 Tauri/Vue 段落为历史记录，阅读时以本文件 + `AGENTS.md` 为准。

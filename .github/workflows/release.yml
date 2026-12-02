@@ -1,8 +1,8 @@
 name: Release
 
-# 打 `v*` tag 时自动构建桌面端、生成签名 OTA 包与更新清单，并发布到 GitHub Release，
+# 打 `v*` tag 时自动构建桌面端、生成更新清单，并发布到 GitHub Release，
 # 同时把产物镜像到 CNB Release（smybxg/Mend，国内下载加速；更新源仍是 GitHub）。
-# 应用更新（整包替换）与 OTA（TSX 签名包）共用一份 latest.json。
+# 只发整包更新，不发 OTA（TSX 签名包）：见 manifest job 的说明。
 # workflow_dispatch 只用于验证流水线（不发 Release），正式发版请推 `v*` tag。
 
 on:
@@ -158,7 +158,7 @@ jobs:
       # CNB 变体：包名前缀 Mend-cnb（nsh 把 `--name Mend.cnb` 归一化成 Mend-cnb，
       # 平台标识仍在末尾，update-manifest 能正确识别）。关键差异是 nsh.json 的
       # updater 从 github 改成 url，nsh package 会把它固化进 bundle 的
-      # nsh-updater.json —— 装了 CNB 版的用户因此从 CNB 的专用清单取更新与 OTA。
+      # nsh-updater.json —— 装了 CNB 版的用户因此从 CNB 的专用清单取整包更新。
       # 输出到独立目录 dist-cnb，避免与原版归档混淆；打包后恢复 nsh.json。
       - name: Package CNB variant
         shell: bash
@@ -315,65 +315,15 @@ jobs:
             dist-cnb/Mend-cnb.iss
           if-no-files-found: error
 
-  ot-package:
-    name: Build signed OTA package
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
-    runs-on: windows-latest
-    needs: package
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Set up NSH
-        uses: ./.github/actions/setup-nsh
-        with:
-          version: ${{ env.NSH_VERSION }}
-
-      - name: Write release signing secret
-        shell: bash
-        env:
-          NSH_RELEASE_KEY: ${{ secrets.NSH_RELEASE_KEY }}
-        run: |
-          if [ -z "$NSH_RELEASE_KEY" ]; then
-            echo "::error::NSH_RELEASE_KEY secret is missing"
-            exit 1
-          fi
-          mkdir -p keys
-          printf '%s' "$NSH_RELEASE_KEY" > keys/release.secret
-
-      - name: Publish signed package
-        shell: bash
-        run: |
-          VERSION="${APP_VERSION#v}"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
-            VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' nsh.json | head -1)"
-          fi
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
-            echo "::error::Cannot resolve a semver version (got '$VERSION')"
-            exit 1
-          fi
-          mkdir -p dist
-          nsh publish . \
-            --key keys/release.secret \
-            --cert keys/release.cert \
-            --app-version "$VERSION" --build "$BUILD" \
-            --source-map file \
-            -o "dist/com.mend.app-${BUILD}.nshpkg"
-
-      - name: Upload OTA package
-        uses: actions/upload-artifact@v4
-        with:
-          name: ot-package
-          path: dist/*.nshpkg
-          if-no-files-found: error
-
+  # 不发 OTA 包：0.6.17 的 OTA 把 capabilities（network）变更下发到 0.6.16
+  # 宿主，新包在旧宿主授权下启动失败（窗口/托盘消失）。nsh 的 OTA 只换代码
+  # 不换外壳，capabilities / 新模块 import / native 层变更都必须整包更新。
+  # 因此发布流程只产平台整包与安装器，manifest 不带 package 字段。
   manifest:
     name: Manifest and publish release
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-    needs: [package, ot-package]
+    needs: [package]
 
     steps:
       - uses: actions/checkout@v4
@@ -409,22 +359,17 @@ jobs:
           # 用版本号位（[0-9]*）区分，避免 CNB 包混进原版清单。
           gh_archives=(dist/Mend-[0-9]*.tar.gz dist/Mend-[0-9]*.zip)
           cnb_archives=(dist/Mend-cnb-*.tar.gz dist/Mend-cnb-*.zip)
-          packages=(dist/*.nshpkg)
           if [ ${#gh_archives[@]} -eq 0 ] || [ ${#cnb_archives[@]} -eq 0 ]; then
             echo "::error::Missing platform archives (gh=${#gh_archives[@]}, cnb=${#cnb_archives[@]})"
             exit 1
           fi
-          if [ ${#packages[@]} -ne 1 ]; then
-            echo "::error::Expected exactly one OTA package, found ${#packages[@]}"
-            exit 1
-          fi
           # 原版清单：URL 相对清单存放位置（GitHub updater 从该 release 取包）。
+          # 不带 --package：manifest 没有 package 字段，客户端只走整包更新。
           nsh update-manifest "${gh_archives[@]}" \
-            --package "${packages[0]}" \
             --notes CHANGELOG.md \
             --key keys/update.secret \
             -o dist
-          # CNB 清单：--base-url 把所有平台包和 OTA 包地址改写成 CNB Release 直链；
+          # CNB 清单：--base-url 把所有平台包地址改写成 CNB Release 直链；
           # 装了 CNB 版的用户全流程不出 CNB。
           # 关键：nsh 运行时把 .sig 地址写死为「清单所在目录/latest.json.sig」，
           # 与清单文件名无关。所以 CNB Release 上的清单必须叫 latest.json，
@@ -435,7 +380,6 @@ jobs:
           #   dist/latest-cnb.json(.sig)      → 旧版 0.6.9 CNB app 固化地址 + GitHub 存档
           mkdir -p dist-cnb-manifest
           nsh update-manifest "${cnb_archives[@]}" \
-            --package "${packages[0]}" \
             --notes CHANGELOG.md \
             --key keys/update.secret \
             --base-url "https://cnb.cool/smybxg/Mend/-/releases/latest/download" \
@@ -460,17 +404,17 @@ jobs:
             const fs = require("fs");
             const gh = JSON.parse(fs.readFileSync("dist/latest.json", "utf8"));
             const cnb = JSON.parse(fs.readFileSync("dist/latest-cnb.json", "utf8"));
-            // 原版清单里平台包是相对名 Mend-<ver>-<os>-<arch>.{zip,tar.gz}，
-            // OTA 包是相对名 com.mend.app-<build>.nshpkg；CNB 清单两种都是
-            // https://cnb.cool/... 绝对直链。两种形态都合法。
-            const isRelativeName = (u) => /^Mend/.test(u) || /^com\.mend\.app-.*\.nshpkg$/.test(u);
+            // 原版清单里平台包是相对名 Mend-<ver>-<os>-<arch>.{zip,tar.gz}；
+            // CNB 清单是 https://cnb.cool/... 绝对直链。不再有 OTA 包字段。
+            const isRelativeName = (u) => /^Mend/.test(u);
             for (const [name, m] of [["latest.json", gh], ["latest-cnb.json", cnb]]) {
-              const urls = [...Object.values(m.platforms).map((p) => p.url), m.package.url];
+              if (m.package) throw new Error(`${name}: OTA package must not be published`);
+              const urls = Object.values(m.platforms).map((p) => p.url);
               if (urls.some((u) => !u || (!u.startsWith("http") && !isRelativeName(u)))) {
                 throw new Error(`${name}: bad url in manifest: ${JSON.stringify(urls)}`);
               }
             }
-            const cnbUrls = [...Object.values(cnb.platforms).map((p) => p.url), cnb.package.url];
+            const cnbUrls = Object.values(cnb.platforms).map((p) => p.url);
             if (!cnbUrls.every((u) => u.startsWith("https://cnb.cool/smybxg/Mend/-/releases/"))) {
               throw new Error("CNB manifest contains non-CNB download urls");
             }
@@ -507,15 +451,14 @@ jobs:
             Linux / macOS: download the platform archive.
             Existing vaults in the application data directory open as-is.
 
-            Packages prefixed Mend-cnb- use CNB as their update source
-            (including OTA); all other packages use GitHub.
+            Packages prefixed Mend-cnb- use CNB as their update source;
+            all other packages use GitHub. Updates are whole-app only (no OTA).
             Full icon packs are separate release assets; download them in
             Settings > Icon packs if you want more than the 30 bundled icons.
           files: |
             dist/*.tar.gz
             dist/*.zip
             dist/Mend-*-setup.exe
-            dist/*.nshpkg
             dist/latest.json
             dist/latest.json.sig
             dist/latest-cnb.json
@@ -553,7 +496,7 @@ jobs:
           # 原版与 CNB 版产物都同步到 CNB Release（国内下载加速）。
           # 更新清单只放 CNB 版那一份：nsh 把 .sig 地址写死为清单同目录的
           # latest.json.sig，所以 CNB Release 上的 latest.json(.sig) 必须是
-          # CNB 清单（平台包与 OTA 都是 CNB 直链），新版 CNB app 才能验签。
+          # CNB 清单（平台包都是 CNB 直链），新版 CNB app 才能验签。
           # 原版清单不同步到 CNB——原版 app 从 GitHub 取，CNB 上的原版包
           # 只是下载加速，更新仍走 GitHub。
           # dist/cnb/latest.json 上传后 basename 即 latest.json，与签名配套。
@@ -561,7 +504,6 @@ jobs:
           node scripts/sync-cnb-release.mjs smybxg/Mend "${{ github.ref_name }}" \
             dist/*.zip dist/*.tar.gz \
             "dist/Mend-$VERSION-setup.exe" "dist/Mend-cnb-$VERSION-setup.exe" \
-            dist/*.nshpkg \
             dist/cnb/latest.json dist/cnb/latest.json.sig \
             dist/latest-cnb.json dist/latest-cnb.json.sig \
             icon-packs/category-icons-soft3d.json \

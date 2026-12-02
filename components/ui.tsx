@@ -431,6 +431,8 @@ export function SelectField(props: {
   cleanable?: boolean
   disabled?: boolean
   class?: string
+  /** 可选行首图标；返回 null 时只显示文字，不占位置。 */
+  iconFor?: (value: string | null) => JSX.Element | null
 }) {
   const title = computed(
     () => props.items.find((item) => item.value === props.value)?.title ?? props.placeholder ?? '',
@@ -446,15 +448,18 @@ export function SelectField(props: {
       disabled={props.disabled}
       accessibilityLabel={title()}
     >
-      {hasValue() ? (
-        <Text class="flex-1 text-xs text-foreground" style={{ numberOfLines: 1 }}>
-          {title()}
-        </Text>
-      ) : (
-        <Text class="flex-1 text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
-          {title()}
-        </Text>
-      )}
+      <View class="min-w-0 flex-1 flex-row items-center gap-1.5">
+        {props.iconFor?.(props.value) ?? null}
+        {hasValue() ? (
+          <Text class="text-xs text-foreground" style={{ numberOfLines: 1 }}>
+            {title()}
+          </Text>
+        ) : (
+          <Text class="text-xs text-muted-foreground" style={{ numberOfLines: 1 }}>
+            {title()}
+          </Text>
+        )}
+      </View>
       <Icon name="chevron-down" size={12} color={token('muted-foreground')} />
     </Button>
   )
@@ -484,6 +489,7 @@ export function SelectField(props: {
               props.onChange(item.value)
             }}
           >
+            {props.iconFor?.(item.value) ?? null}
             <Text
               class={
                 item.value === props.value
