@@ -156,6 +156,13 @@ export async function downloadIconPack(id: IconPackId, source: IconPackSource): 
     toast(t('iconPack.offline'), 'info')
     return
   }
+  // 已经装过就不再联网、不再覆盖文件：两个下载按钮指向同一份包，重复点击
+  // 只是浪费流量。直接以磁盘文件为准（状态可能还没刷新）。需要更新时可在
+  // 「打开图标文件夹」里删掉旧包再下载。
+  if (await exists(localPath(pack))) {
+    toast(t('iconPack.alreadyInstalled'), 'info')
+    return
+  }
   patchStatus(id, { busy: true, error: '' })
   try {
     const response = await fetch(pack.urls[source])

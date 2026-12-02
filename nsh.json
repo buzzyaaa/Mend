@@ -1,7 +1,7 @@
 {
   "name": "Mend",
   "id": "com.mend.app",
-  "version": "0.6.20",
+  "version": "0.6.21",
   "build": 18,
   "icon": "assets/icon.png",
   "rust": "native",
@@ -27,7 +27,7 @@
     }
   },
   "window": {
-    "title": "Mend v0.6.20",
+    "title": "Mend v0.6.21",
     "closeOnPress": false,
     "restoreBounds": true,
     "defaultSize": {

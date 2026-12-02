@@ -1990,6 +1990,30 @@ pub async fn reveal_vault_file() -> Result<(), String> {
         .map_err(|err| coded("vault", format!("打开库文件所在目录失败: {err}")))
 }
 
+/// 在系统文件管理器里打开图标包目录（目录不存在时先建出来）。
+/// 和库文件一样优先自己起文件管理器，避免 nsh 的 reveal/open 在部分
+/// Windows 环境里因完整性级别或 storage.json 写入失败而报错。
+pub async fn reveal_icon_packs_dir() -> Result<(), String> {
+    let dir = {
+        let backend = backend()?;
+        backend.data_dir.join("icon-packs")
+    };
+    if !dir.exists() {
+        fs::create_dir_all(&dir).map_err(|err| {
+            coded(
+                "icon-pack",
+                format!("创建图标目录失败 ({err}): {}", dir.display()),
+            )
+        })?;
+    }
+    if spawn_opener(&dir).is_ok() {
+        return Ok(());
+    }
+    open_path(dir)
+        .await
+        .map_err(|err| coded("icon-pack", format!("打开图标目录失败: {err}")))
+}
+
 /// Whether the vault can be opened without asking for the master password.
 pub fn device_unlock_enabled() -> Result<bool, String> {
     device_unlock_enabled_sync()

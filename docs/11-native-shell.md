@@ -98,7 +98,7 @@ SQLite 单文件（应用层字段加密）
 **最近使用的数据库**：左下 NavRail 的「切换」按钮（`nav-switch`）弹出 `Menu`，列出 `preferences().recentVaults` 里的库文件（只显示文件名，完整路径在 tooltip，当前库打勾），点选直接调 `switchToVaultFile(path)` → 现有 `applyVaultFile()` 切换流程（清内存、重跑 `boot()`，无需重启）；菜单另附「打开其他 / 新建 / 使用默认位置」入口。最近列表存在全局数据目录的 `preferences.json`（`recentVaults` 字段，去重、最多 8 个），由 `rememberVault()` 在启动与切库成功后维护——因为偏好文件不在库文件里，切库不会丢失这份历史。手机紧凑布局复用同一触发器，菜单向上弹出。
 
   - 同步函数（绝大多数 CRUD、`status`、偏好读写、device key 开关）：nsh 在引擎线程内直接执行，所有 signal 写入都留在引擎线程，不存在续体线程问题。
-  - `async fn`（`init` / `setup` / `unlock` / `change_password` / 库文件选择 / `reveal_vault_file`）：用于把 Argon2id、文件对话框、文件管理器调用挪出引擎线程。
+  - `async fn`（`init` / `setup` / `unlock` / `change_password` / 库文件选择 / `reveal_vault_file` / `reveal_icon_packs_dir`）：用于把 Argon2id、文件对话框、文件管理器调用挪出引擎线程。
   - **引擎线程不能调 ambient 服务**：`nsh_core::element::data_dir()` 在同步导出函数里调用会 panic（`no reactive runtime: signals are used on the engine thread, while components run`）。因此 `init` 必须是 `async`（`resolve_data_dir` 才敢调 `data_dir()`），之后所有同步函数只读 `Backend.data_dir` 这个普通字段。
   - **异步函数里不要碰 signal**：`async fn` 在 tokio 线程完成，TSX 的 `await` 续体不在引擎线程，写 signal 会不更新 UI 甚至 panic。约定是「异步函数只返回数据，由调用方（引擎线程的 await 续体）写 signal」——nsh 的 `await` 续体会回到引擎线程，所以 `status.set(await native.unlock(...))` 这种写法是安全的。
   - 昂贵 CPU 段拆到 `nsh_core::prelude::blocking`（= `tokio::task::spawn_blocking`）：`core` 侧因此拆成 `prepare_*`（纯计算，`Send`）/ `apply_*`（写库）两半，`native` 负责「引擎线程读 challenge → blocking 派生 → 引擎线程写 session」。debug 构建下 Argon2id（64 MiB / t=3 / p=4）单次约 1.5s，release 约 0.15s；现在这段时间界面不冻结，按钮显示「解锁中…」。

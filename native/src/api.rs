@@ -280,4 +280,10 @@ impl Vault {
     pub async fn reveal_vault_file() -> Result<(), String> {
         service::reveal_vault_file().await
     }
+
+    /// Open the folder holding downloaded icon packs in the system file
+    /// manager (creating it when needed).
+    pub async fn reveal_icon_packs_dir() -> Result<(), String> {
+        service::reveal_icon_packs_dir().await
+    }
 }

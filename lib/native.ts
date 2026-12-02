@@ -168,6 +168,11 @@ export function revealVaultFile(): Promise<void> {
   return Vault.revealVaultFile()
 }
 
+/** 在系统文件管理器里打开已下载图标包所在目录（不存在则先创建）。 */
+export function revealIconPacksDir(): Promise<void> {
+  return Vault.revealIconPacksDir()
+}
+
 /** 免主密码解锁是否已开启。 */
 export function deviceUnlockEnabled(): boolean {
   return Vault.deviceUnlockEnabled()

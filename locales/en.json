@@ -332,6 +332,8 @@
     "notInstalled": "Not installed — using the 30 built-in icons",
     "downloading": "Downloading…",
     "downloaded": "%{name} installed: %{n} icons",
+    "alreadyInstalled": "Icon pack already downloaded — no need to download again. To refresh, delete the old file from \"Open icon folder\" and download again.",
+    "openFolder": "Open icon folder",
     "downloadFailed": "Download failed: %{message}",
     "offline": "Offline mode is on — icon packs cannot be downloaded"
   },

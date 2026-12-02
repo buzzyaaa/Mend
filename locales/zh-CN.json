@@ -332,6 +332,8 @@
     "notInstalled": "未下载 · 当前使用内置 30 枚",
     "downloading": "下载中…",
     "downloaded": "%{name} 已安装：%{n} 枚",
+    "alreadyInstalled": "图标包已下载，无需重复下载。如需更新，请在「打开图标文件夹」中删除旧文件后再下载。",
+    "openFolder": "打开图标文件夹",
     "downloadFailed": "下载失败：%{message}",
     "offline": "离线模式已开启，无法下载图标资源"
   },

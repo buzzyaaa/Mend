@@ -316,6 +316,15 @@ export function SettingsPage() {
     }
   }
 
+  /** 打开图标包目录，方便查看或删除已下载的完整包。 */
+  async function revealIconPacks() {
+    try {
+      await native.revealIconPacksDir()
+    } catch (cause) {
+      showError(cause)
+    }
+  }
+
   const navRow = (section: (typeof SECTIONS)[number]) => {
     const active = () => activeSection() === section.key
     return (
@@ -736,6 +745,13 @@ export function SettingsPage() {
                   </View>
                 )
               })}
+              <ActionButton
+                label={t('iconPack.openFolder')}
+                icon="folder"
+                class={phone() ? 'w-full' : ''}
+                testID="settings-icon-pack-open-folder"
+                onPress={() => void revealIconPacks()}
+              />
             </SettingsCard>
           </View>
 
