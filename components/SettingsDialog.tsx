@@ -27,6 +27,7 @@ import {
 import type { ThemeMode } from '../lib/types'
 import {
   checkForUpdates,
+  isShellOnlyUpdate,
   isShellOutdated,
   openUpdatePrompt,
   updateApp,
@@ -814,7 +815,9 @@ export function SettingsPage() {
                   <Icon name="download" size={15} color={token('foreground')} />
                   <View class="flex-1 gap-0.5">
                     <Text class="text-xs font-medium text-foreground">
-                      {t('update.appAvailable', { version: updateApp()?.version ?? '' })}
+                      {isShellOnlyUpdate(updateApp())
+                        ? t('update.promptShellTitle', { version: updateApp()?.version ?? '' })
+                        : t('update.appAvailable', { version: updateApp()?.version ?? '' })}
                     </Text>
                     <Text class="text-[11px] text-muted-foreground">{t('update.notesTitle')}</Text>
                   </View>

@@ -365,6 +365,8 @@
     "shellInfo": "版本 %{version}（构建 %{build}）",
     "promptTitle": "发现新版本 %{version}",
     "promptPackageTitle": "发现新代码包 %{version}",
+    "promptShellTitle": "更新客户端到 %{version}",
+    "shellHint": "应用代码已是最新版本，此更新仅用于升级客户端外壳与运行时。",
     "notesTitle": "更新内容",
     "noNotes": "本次更新暂无说明。",
     "offlineSkipped": "离线模式已开启，未发起更新请求",

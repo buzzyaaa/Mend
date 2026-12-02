@@ -562,6 +562,22 @@ jobs:
           path: dist/*.nshpkg
           if-no-files-found: error
 
+      # GitHub 与 CNB 共用 scripts/release-notes.md 的简体中文发布说明：
+      # 在这里渲染成 dist/release-body.md，GitHub 用 body_path 发布，
+      # cnb-sync 下载 artifact 后读同一文件写进 CNB Release，保证两边一致。
+      - name: Render release notes
+        shell: bash
+        env:
+          VERSION_TAG: ${{ env.APP_VERSION }}
+        run: node scripts/render-release-notes.mjs "$VERSION_TAG" dist/release-body.md
+
+      - name: Upload release notes for CNB sync
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-body
+          path: dist/release-body.md
+          if-no-files-found: error
+
       # 只在 tag 推送时发 Release；手动触发不会把产物挂到分支名上。
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
@@ -569,20 +585,7 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: Mend ${{ github.ref_name }}
-          body: |
-            Mend ${{ github.ref_name }} — Native Shell build.
-
-            Windows: download Mend-<version>-setup.exe for a per-user installer
-            (first step picks English / 简体中文; double-click to install or
-            upgrade in place), or the zip for a portable copy.
-            Linux / macOS: download the platform archive.
-            Existing vaults in the application data directory open as-is.
-
-            Packages prefixed Mend-cnb- use CNB as their update source;
-            all other packages use GitHub. OTA packages are published only
-            when this release is compatible with the previous shell.
-            Full icon packs are separate release assets; download them in
-            Settings > Icon packs if you want more than the 30 bundled icons.
+          body_path: dist/release-body.md
           files: |
             dist/*.tar.gz
             dist/*.zip
@@ -616,6 +619,8 @@ jobs:
       - name: Sync to CNB release
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          # 与 GitHub Release 同一份简体中文说明（随 artifact 下载到 dist）。
+          RELEASE_BODY_FILE: dist/release-body.md
         run: |
           if [ -z "$CNB_TOKEN" ]; then
             echo "::error::CNB_TOKEN secret is missing"

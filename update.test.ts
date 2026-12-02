@@ -1,6 +1,6 @@
 import { expect, test } from 'nsh/test'
 
-import { isPackageSkipTooLarge, isShellOutdated } from './lib/update'
+import { isPackageSkipTooLarge, isShellOnlyUpdate, isShellOutdated } from './lib/update'
 
 // OTA 只换代码包不换外壳。代码包 build 高于外壳 build 时必须判为「外壳落后」，
 // 让检查更新改推整包——否则依赖新原生层的能力（开机自启）会一直不可用。
@@ -31,4 +31,19 @@ test('OTA package is rejected when it skips builds beyond the running code', () 
   // 缺 build 信息（开发/测试环境）：不拦，交给 nsh 自身校验。
   expect(isPackageSkipTooLarge(null, 50)).toBe(false)
   expect(isPackageSkipTooLarge(53, null)).toBe(false)
+})
+
+// OTA 到位后 checkForUpdate 仍会返回一条 shell=true 的「更新」——代码已最新，
+// 只有外壳旧。不能当成「发现新版本」弹窗，也不能让 pending 标记残留导致
+// 「上次的更新没有完成」误报（0.6.19 实际遇到的问题）。
+test('shell-only update is distinguished from a real app update', () => {
+  const base = {
+    version: '0.6.19',
+    url: 'https://example.com/x.zip',
+    canInstall: true,
+    notes: null,
+  }
+  expect(isShellOnlyUpdate({ ...base, shell: true })).toBe(true)
+  expect(isShellOnlyUpdate({ ...base, shell: false })).toBe(false)
+  expect(isShellOnlyUpdate(null)).toBe(false)
 })

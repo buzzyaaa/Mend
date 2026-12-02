@@ -365,6 +365,8 @@
     "shellInfo": "Version %{version} (build %{build})",
     "promptTitle": "Version %{version} is available",
     "promptPackageTitle": "New code package %{version} is available",
+    "promptShellTitle": "Update app shell to %{version}",
+    "shellHint": "The app code is already up to date. This update only refreshes the installed shell and runtime.",
     "notesTitle": "What's new",
     "noNotes": "No release notes for this update.",
     "offlineSkipped": "Offline mode is on — no update request was made",

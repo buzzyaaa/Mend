@@ -76,7 +76,7 @@ nsh certify --root keys/root.secret --key keys/release.pub \
    - `latest.json`（+ `.sig`）：原版归档 `Mend-<version>-*`，下载 URL 相对清单位置（GitHub updater 从该 tag 的 Release 取包）。**只发 GitHub Release，不同步到 CNB。**
    - CNB 清单：CNB 归档 `Mend-cnb-*`，加 `--base-url https://cnb.cool/smybxg/Mend/-/releases/latest/download`，所有平台包地址都是 CNB 直链。生成到独立目录后复制三份：`dist/cnb/latest.json(.sig)`（发 CNB Release，**文件名必须是 `latest.json`**）、`dist/latest-cnb.json(.sig)`（发 GitHub 存档 + 兼容已装的 0.6.9 CNB 版固化地址）。三份清单字节相同，`cmp` 断言兜底。
    归档 glob 只收 `*.zip` / `*.tar.gz`，安装器不进清单（updater 只接受 zip/tar.gz）。密钥与 `publicKey` 不匹配时 nsh 只写 json 不写 `.sig` 却退出 0，job 里有四份文件的存在性断言兜底。
-6. **publish**：用 `softprops/action-gh-release` 把两个版本的平台包、安装器、两份清单及其签名（以及 compat 放行时的 `.nshpkg`）都上传到该 tag 的 GitHub Release；`cnb-sync` 把产物 + **CNB 清单**同步到 CNB Release（CNB 上的 `latest.json` 是 CNB 清单，不是原版清单）。`icon-packs/` 下的两个完整图标包（`.json` 与 `.json.br`）也同时挂到两边的 Release，文件名固定，供设置页四个下载按钮使用（`releases/latest/download/<文件名>`）；它们不参与更新清单签名。
+6. **publish**：发布说明统一来自 `scripts/release-notes.md`（简体中文，`%{version}` 占位）：manifest job 用 `scripts/render-release-notes.mjs` 渲染成 `dist/release-body.md`，GitHub Release 用 `body_path` 读取，CNB 通过 `release-body` artifact 下载同一文件并由 `sync-cnb-release.mjs` 以 `RELEASE_BODY_FILE` 写入（已有 Release 用 PATCH 更新 `body`），两边描述字节一致。用 `softprops/action-gh-release` 把两个版本的平台包、安装器、两份清单及其签名（以及 compat 放行时的 `.nshpkg`）都上传到该 tag 的 GitHub Release；`cnb-sync` 把产物 + **CNB 清单**同步到 CNB Release（CNB 上的 `latest.json` 是 CNB 清单，不是原版清单）。`icon-packs/` 下的两个完整图标包（`.json` 与 `.json.br`）也同时挂到两边的 Release，文件名固定，供设置页四个下载按钮使用（`releases/latest/download/<文件名>`）；它们不参与更新清单签名。
 
 版本与构建号：`nsh package` 与 `nsh publish` 使用 tag 版本（去掉前缀 `v`）和 `github.run_number` 作为构建号；同一发布的整包与 OTA 包共用构建号。OTA 包是否进入清单由 compat 门禁决定（§7.1）。
 

@@ -172,7 +172,7 @@ export async function downloadIconPack(id: IconPackId, source: IconPackSource): 
     await rename(temp, target)
     patchStatus(id, { installed: true, count: bag.length, size: bytes.length })
     refreshers.get(id)?.()
-    toast(t('iconPack.downloaded', { name: t(pack.labelKey), count: bag.length }))
+    toast(t('iconPack.downloaded', { name: t(pack.labelKey), n: bag.length }))
   } catch (err) {
     const message = errorText(err)
     patchStatus(id, { error: message })

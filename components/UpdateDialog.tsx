@@ -2,7 +2,14 @@ import { Scroll, Text, token, View, windowSize } from 'nsh'
 import { Dialog, TextView } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { closeUpdatePrompt, startUpdate, updateApp, updatePackage, updatePackageReady } from '../lib/update'
+import {
+  closeUpdatePrompt,
+  isShellOnlyUpdate,
+  startUpdate,
+  updateApp,
+  updatePackage,
+  updatePackageReady,
+} from '../lib/update'
 import { preferences } from '../lib/preferences'
 import { updatePromptOpen, updateTarget } from '../lib/state'
 
@@ -14,8 +21,12 @@ import { ActionButton, IconButton, MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame
  *  「无需重新下载」，按钮变为直接安装。 */
 export function UpdateDialog() {
   const isPackage = () => updateTarget() === 'package'
+  const isShellOnly = () => !isPackage() && isShellOnlyUpdate(updateApp())
   const ready = () => isPackage() && updatePackageReady()
   const resumed = () => {
+    // shell-only 更新（代码已最新、仅外壳旧）不是「没装完的更新」，
+    // 即使 pending 标记还没清也不能显示这个误导提示。
+    if (isShellOnly()) return false
     const pending = preferences().pendingUpdateVersion
     return !ready() && pending !== '' && pending === version()
   }
@@ -25,7 +36,9 @@ export function UpdateDialog() {
   const title = () =>
     isPackage()
       ? t('update.promptPackageTitle', { version: version() })
-      : t('update.promptTitle', { version: version() })
+      : isShellOnly()
+        ? t('update.promptShellTitle', { version: version() })
+        : t('update.promptTitle', { version: version() })
   const height = () => Math.min(420, Math.max(320, windowSize().height - 120))
 
   return (
@@ -62,7 +75,13 @@ export function UpdateDialog() {
         </View>
 
         <Scroll class="min-h-0 flex-1" style={{ height: height() - 148 }} contentClass="p-4">
-          <If when={ready() || resumed()}>
+          <If when={isShellOnly()}>
+            <View class="mb-2 flex-row items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
+              <Icon name="info" size={13} color={token('muted-foreground')} />
+              <Text class="flex-1 text-[11px] text-foreground">{t('update.shellHint')}</Text>
+            </View>
+          </If>
+          <If when={(ready() || resumed()) && !isShellOnly()}>
             <View class="mb-2 flex-row items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2">
               <Icon name="download" size={13} color={token('primary')} />
               <Text class="flex-1 text-[11px] text-foreground">

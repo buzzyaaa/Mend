@@ -128,6 +128,18 @@ export function shellOutdated(): boolean {
   return isShellOutdated(running.build, shellInfo().build ?? appInfo().build)
 }
 
+/** 代码已经通过 OTA 升到最新（或更新），只剩整包外壳落后时，checkForUpdate
+ *  仍会返回一条 shell=true 的「更新」——它带来的只是新运行时/原生外壳，
+ *  不是新的应用代码。
+ *
+ *  0.6.19 OTA 后的误报就出在这里：标题栏已是 0.6.19（runningPackage），
+ *  启动检查却把这条 shell-only 更新当成「发现新版本 0.6.19」弹出，同时
+ *  上次 OTA 下载完成留下的 pending 标记没清，又多出一条「上次的更新没有
+ *  完成」。这类更新不能在启动时弹窗，且必须顺手清掉 pending。 */
+export function isShellOnlyUpdate(app: AppUpdate | null): boolean {
+  return app?.shell === true
+}
+
 /** OTA 代码包相对「当前运行代码的 build」最多允许领先多少。
  *
  *  OTA 只换代码不换宿主，包运行在宿主的授权之下；capabilities / 新模块 /
@@ -191,6 +203,11 @@ export async function checkForUpdates(): Promise<void> {
         // 确认已最新：待更新记录与「已装过旧包」的防循环标记都可以清了。
         clearPendingUpdate()
         clearPackageReadyInstall()
+      } else if (isShellOnlyUpdate(app)) {
+        // 代码已是最新，只有外壳落后：这不是用户要的「新版本」，只是在
+        // 设置页提供整包升级入口（更新外壳），同样清掉 OTA 残留标记。
+        clearPendingUpdate()
+        clearPackageReadyInstall()
       }
     }
   } catch (error) {
@@ -238,13 +255,16 @@ export async function checkForUpdatesOnStartup(): Promise<void> {
       const app = await checkForUpdate()
       if (app) {
         updateApp.set(app)
-        target = 'app'
+        // 代码已经是最新（OTA 到位），只有外壳落后：这类「更新」只在设置页
+        // 提供整包入口，启动不弹确认框——否则刚 OTA 完的用户会以为没升成功。
+        if (!isShellOnlyUpdate(app)) target = 'app'
       }
     }
     // 只有真正完成了检查才记时间：网络失败时下次启动还可重试。
     markUpdateChecked()
-    // 检查确认已最新：待更新记录与防循环标记都可以清了。
-    if (!target) {
+    // 检查确认已最新 / 只剩外壳落后：待更新记录与防循环标记都可以清了。
+    // 前者是「没有更新」，后者是「代码已更新」，都不是未完成的安装。
+    if (!target || isShellOnlyUpdate(updateApp())) {
       clearPendingUpdate()
       clearPackageReadyInstall()
     }

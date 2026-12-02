@@ -7,6 +7,13 @@
 
 ## [Unreleased]
 
+## [0.6.20] - 2026-12-02
+
+#### Fixed
+- **OTA 升到 0.6.19 后仍弹更新提示**：nsh 的 `AppUpdate.shell` 标记「应用代码已是最新、只剩整包外壳旧」，旧代码没识别它，启动检查把这条 shell-only 更新当成「发现新版本 0.6.19」弹出；OTA 成功后 `pendingUpdateVersion` 也没清，又多出一条「上次的更新没有完成」。现在 shell-only 更新只在设置页提供整包入口、启动不弹窗，两条检查路径都会清掉残留标记；弹窗与设置页对这类更新改用「更新客户端」文案并附说明。
+- **下载图标包成功提示显示 `%n`**：发布说明里占位符是 `%{n}`，下载完成时却传了 `count`，参数名对不上。已改为传 `n`，分组与网站图标两个下载按钮都走同一处。
+- **CNB Release 描述与 GitHub 不一致且是英文**：发布说明抽成仓库内的简体中文模板 `scripts/release-notes.md`，CI 渲染后同时作为 GitHub Release 的 `body_path` 和 CNB Release 的描述；CNB 已有 Release 也用 PATCH 同步最新说明，不再写「mirror of the GitHub release」。
+
 ## [0.6.19] - 2026-12-02
 
 #### Added
