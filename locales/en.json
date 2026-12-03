@@ -46,7 +46,9 @@
     "myGroups": "My Groups",
     "newGroup": "New group",
     "extensions": "Extensions",
-    "switchVault": "Switch database"
+    "switchVault": "Switch database",
+    "themeToDark": "Switch to dark mode",
+    "themeToLight": "Switch to light mode"
   },
   "entry": {
     "title": "Title",

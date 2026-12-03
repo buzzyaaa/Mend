@@ -17,6 +17,7 @@
 | [08-roadmap.md](./08-roadmap.md) | 分阶段计划与验收（0.4.0 状态见 `11` 与本地 DEVLOG） |
 | [09-env-setup.md](./09-env-setup.md) | 工具链、环境准备（裸跑 / 可选 dev-env）、nsh 安装与平台依赖 |
 | [10-release-update.md](./10-release-update.md) | 发布与更新（已改为 `nsh package`；自动更新待配置） |
+| [12-webdav-sync.md](./12-webdav-sync.md) | WebDAV 同步设计稿（整库密文快照 + 设置同步、冲突协议、坚果云验证清单；未实现） |
 
 > `../local/DEVLOG.md` 为本地私有开发日志，不入库。
 

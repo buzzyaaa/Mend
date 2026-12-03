@@ -37,6 +37,7 @@ import lock from '../assets/icons/lock.svg'
 import logOut from '../assets/icons/log-out.svg'
 import mail from '../assets/icons/mail.svg'
 import menu from '../assets/icons/menu.svg'
+import moon from '../assets/icons/moon.svg'
 import moreHorizontal from '../assets/icons/more-horizontal.svg'
 import palette from '../assets/icons/palette.svg'
 import phone from '../assets/icons/phone.svg'
@@ -88,6 +89,7 @@ export type IconName =
   | 'log-out'
   | 'mail'
   | 'menu'
+  | 'moon'
   | 'more-horizontal'
   | 'palette'
   | 'phone'
@@ -139,6 +141,7 @@ const ICON_ASSETS: Record<IconName, ImageAsset> = {
   'log-out': logOut,
   mail,
   menu,
+  moon,
   'more-horizontal': moreHorizontal,
   palette,
   phone,

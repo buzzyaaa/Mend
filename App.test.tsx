@@ -551,7 +551,7 @@ test('truncated cells reveal full text on hover and copy full values', async () 
   await app.waitFor('label:Master password')
 })
 
-// 导航栏底部一组含锁定/离线/切换库/设置；离线开关必须二次确认，
+// 导航栏底部一组含锁定/日夜主题/离线/切换库/设置；离线开关必须二次确认，
 // 主题改成卡片选择（三张卡都可点），两者都通过 testID 稳定定位。
 test('bottom rail has offline shortcut with confirmation, and theme uses cards', async () => {
   let openedUrl: string | null = null
@@ -579,6 +579,7 @@ test('bottom rail has offline shortcut with confirmation, and theme uses cards',
   await app.waitFor('text:Passwords')
 
   expect(app.shows('id:nav-lock')).toBe(true)
+  expect(app.shows('id:nav-theme')).toBe(true)
   expect(app.shows('id:nav-offline')).toBe(true)
   // 开启离线模式必须先弹二次确认，且说明里点明图标与更新两类请求。
   await app.press('id:nav-offline')
@@ -613,6 +614,52 @@ test('bottom rail has offline shortcut with confirmation, and theme uses cards',
   await app.wait(100)
   expect(openedUrl).toBe('https://cnb.cool/smybxg/Mend')
 
+  await app.press('id:nav-lock')
+  await app.waitFor('label:Master password')
+})
+
+// 导航栏的日/夜快捷按钮：按「当前实际显示的外观」取反点击，偏好落成明确的
+// light/dark，不会自动回到「跟随系统」——要恢复跟随系统只能去设置页选。
+test('nav theme button toggles light/dark without falling back to system', async () => {
+  let saved = ''
+  const app = await open('./App.tsx', {
+    colorScheme: 'light',
+    modules: {
+      'mend/native': {
+        'Vault.loadPreferences': () => JSON.stringify({ theme: 'system' }),
+        'Vault.savePreferences': (raw: string) => {
+          saved = raw
+        },
+      },
+    },
+  })
+  await app.setViewport(1100, 780)
+  await app.waitFor('label:Master password')
+  if (app.shows('label:Confirm master password')) {
+    await app.type('label:Master password', 'test-password-1234')
+    await app.type('label:Confirm master password', 'test-password-1234')
+    await app.press('Create and enter')
+  } else {
+    await app.type('label:Master password', 'test-password-1234')
+    await app.press('text:Unlock')
+  }
+  await app.waitFor('text:Passwords')
+
+  // 系统浅色 + 偏好跟随系统时，按钮提示的是「切到夜间模式」。
+  expect(app.shows('id:nav-theme')).toBe(true)
+  expect(app.shows('label:Switch to dark mode')).toBe(true)
+  await app.press('id:nav-theme')
+  await app.wait(150)
+  expect(JSON.parse(saved).theme).toBe('dark')
+  expect(app.shows('label:Switch to light mode')).toBe(true)
+
+  // 再点一次切回浅色，偏好依旧是明确值而非 system。
+  await app.press('id:nav-theme')
+  await app.wait(150)
+  expect(JSON.parse(saved).theme).toBe('light')
+  expect(app.shows('label:Switch to dark mode')).toBe(true)
+
+  // 与导航栏其余用例保持一致：结束时锁定，避免污染后续用例的启动状态。
   await app.press('id:nav-lock')
   await app.waitFor('label:Master password')
 })

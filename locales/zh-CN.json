@@ -46,7 +46,9 @@
     "myGroups": "我的分组",
     "newGroup": "新建分组",
     "extensions": "扩展",
-    "switchVault": "切换数据库"
+    "switchVault": "切换数据库",
+    "themeToDark": "切换到夜间模式",
+    "themeToLight": "切换到日间模式"
   },
   "entry": {
     "title": "标题",

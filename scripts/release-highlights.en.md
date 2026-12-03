@@ -1,3 +1,2 @@
-- **Database section**: Settings now shows a "Recent" vault list (up to 3 rows, scrollable). Click a row to switch databases; the remove button only clears the reference — the file on disk is left untouched.
-- Renamed the "Database file" section to "Database".
-- Fixed "Open icon folder" opening Documents instead of the app's `icon-packs` directory (mixed path separators passed to Explorer).
+- **Quick light/dark toggle**: A theme button now sits between "Lock" and "Offline mode" in the left navigation — a moon in light mode, a sun in dark mode. One click flips to the opposite theme based on what's actually on screen. After using it the theme stays fixed to Light or Dark; to follow the system again, pick it in Settings → Appearance.
+- Added a WebDAV sync design draft (not implemented yet): encrypted full-vault snapshots, settings sync, a keep-both conflict protocol and a verification checklist for Nutstore.

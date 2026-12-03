@@ -1,4 +1,4 @@
-import { setColorScheme, signal } from 'nsh'
+import { colorScheme, setColorScheme, signal } from 'nsh'
 import { setLocale } from 'nsh/i18n'
 
 import * as native from './native'
@@ -218,6 +218,13 @@ export function updatePreferences(patch: Partial<Preferences>): Preferences {
 
 export function setTheme(theme: ThemeMode): void {
   updatePreferences({ theme })
+}
+
+/** 导航栏的日/夜快捷切换：按「当前实际显示的外观」取反，因此「跟随系统」
+ *  时也能一次切到相反主题。点完总是落成明确的 light/dark，不会再回到
+ *  「跟随系统」——想恢复只能去设置页重新选。 */
+export function toggleTheme(): void {
+  setTheme(colorScheme() === 'dark' ? 'light' : 'dark')
 }
 
 export function setLanguage(language: string | null): void {

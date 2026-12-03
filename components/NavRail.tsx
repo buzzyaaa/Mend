@@ -1,8 +1,8 @@
-import { signal, Text, token, View } from 'nsh'
+import { colorScheme, signal, Text, token, View } from 'nsh'
 import { Menu, MenuItem, MenuSeparator } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
-import { preferences } from '../lib/preferences'
+import { preferences, toggleTheme } from '../lib/preferences'
 import {
   activePage,
   lockVault,
@@ -17,7 +17,8 @@ import { Icon } from './Icon'
 import { IconButton } from './ui'
 
 /** 解锁后的功能导航栏：顶部依次是「密码列表 → 预设值」，底部一组依次是
- *  锁定 → 离线模式 → 切换数据库 → 设置（紧凑布局横向同序）。
+ *  锁定 → 日/夜主题 → 离线模式 → 切换数据库 → 设置（紧凑布局横向同序）。
+ *  主题按钮只做即时切换，不显示选中态；「跟随系统」请到设置页选。
  *  选中项用品牌色底 + 品牌色图标，与设置子导航的选中态一致。 */
 export function NavRail(props: { compact?: boolean }) {
   const currentPath = () => status().dbPath
@@ -141,7 +142,8 @@ export function NavRail(props: { compact?: boolean }) {
     />
   )
 
-  /** 底部一组：锁定 → 离线 → 切换数据库 → 设置。 */
+  /** 底部一组：锁定 → 日/夜主题 → 离线 → 切换数据库 → 设置。 */
+  const dark = () => colorScheme() === 'dark'
   const bottomActions = (
     <>
       <IconButton
@@ -151,6 +153,14 @@ export function NavRail(props: { compact?: boolean }) {
         size={18}
         class="h-10 w-10 rounded-xl"
         onPress={() => void lockVault()}
+      />
+      <IconButton
+        icon={dark() ? 'sun' : 'moon'}
+        label={t(dark() ? 'nav.themeToLight' : 'nav.themeToDark')}
+        testID="nav-theme"
+        size={18}
+        class="h-10 w-10 rounded-xl"
+        onPress={() => toggleTheme()}
       />
       <IconButton
         icon="wifi-off"

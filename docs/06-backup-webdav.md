@@ -60,6 +60,8 @@
 
 ## 4. WebDAV 接入预留（R10，MVP 只做接口与结构预留）
 
+> 真实同步的完整设计见 [`12-webdav-sync.md`](./12-webdav-sync.md)（设计稿）：快照改用 DEK 加密的 `MENDSN01` 容器而非 `.mendbak`（免密解锁路径没有 KEK），设置随库内 `synced_prefs` 同步。
+
 目标：后续可把**加密后的库快照**推送到 WebDAV（坚果云/Nextcloud/ownCloud/标准 WebDAV），远端只存密文。MVP 不实现真实联网同步，但代码结构与配置要留好扩展点。
 
 ### 4.1 预留设计
