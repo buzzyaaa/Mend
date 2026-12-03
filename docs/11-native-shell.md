@@ -56,15 +56,15 @@ SQLite 单文件（应用层字段加密）
 
 ## 4. 数据目录与兼容性
 
-- 应用 id 保持 `com.mend.app`。
-- nsh 的 `process.dataDir` / `nsh_core::element::data_dir()` 在 Windows 给出 `%APPDATA%\com.mend.app`，与旧 Tauri `app_data_dir` 一致；macOS 为 `~/Library/Application Support/com.mend.app`，Linux 为 `$XDG_DATA_HOME/com.mend.app`。
-- 数据库仍为 `mend.db`，直接打开旧库；无需迁移向导。
+- 应用 id 保持 `com.mend.app`（更新签名证书按 id 签发，不能随意改名）。
+- `nsh.json` 的 `dataDir` 把桌面版数据目录改为 `%USERPROFILE%\AppData\Roaming\mend`（Windows 即 `%APPDATA%\mend`）／`~/AppData/Roaming/mend`（macOS、Linux）；`process.dataDir` / `nsh_core::element::data_dir()` 与 `${dataDir}` 都跟着它走。
+- 数据库仍为 `mend.db`。旧目录（`%APPDATA%\com.mend.app` 等平台应用数据目录下的同名文件夹）里的库及偏好、设备密钥、图标包在首次启动时由原生层递归复制进新目录（不覆盖新目录已有文件），无需迁移向导；`MEND_DATA_DIR` 显式指定的隔离库不参与迁移。
 - 旧 `.mendbak` 备份不再有 UI 入口；库文件格式（schema v4）未变，旧数据直接可用。
 - 手机端由宿主提供 `process.dataDir`；若平台不提供目录，`Vault.init` 返回明确错误而不是静默新建库。
 - **数据目录优先级**（`resolve_data_dir`）：`MEND_DATA_DIR`（历史别名 `MEND_DEV_DATA_DIR`）> 宿主的 `process.dataDir` > `data_dir()`。环境变量是**硬覆盖**，一旦设置就只认它，不再走兜底候选（见 §4.2），避免"指定了隔离库却静默落到别处"。
-- **开发隔离（`npm run dev`）**：`process.dataDir` 在正式包与 `nsh dev` 里是同一个 `%APPDATA%\com.mend.app`，所以开发隔离分三层，缺一层就会漏：
-  1. 数据目录 —— `scripts/dev.mjs` 注入 `MEND_DATA_DIR=<仓库>\.tmp\dev-appdata\com.mend.app`（原生 `init` 里的 `env_data_dir_override` 优先采信）：库文件、`preferences.json`、device key、`updates/`。
-  2. 宿主自身状态 —— 窗口边界（`nsh.window:main`）、nsh Storage（`storage.json`）、日志、更新包都写在宿主数据目录里，只改 `MEND_DATA_DIR` 拦不住；Windows 上把子进程的 `APPDATA` 指到 `<仓库>\.tmp\dev-appdata`（Linux 用 `XDG_DATA_HOME`），整棵应用目录随之搬过去（已实测：dev 的 `storage.json`（1102×752 的开发窗口边界）/`mend.db`/`preferences.json`/device key 全落在 `.tmp\dev-appdata\com.mend.app`，正式目录没有新增文件；`NSH_DEV_APP_DIR` 无效，那是给移动端模拟器用的）。macOS 的路径挂在 `HOME` 下，改 `HOME` 会连 cargo/git 一起搬，因此只做第 1、3 层。
+- **开发隔离（`npm run dev`）**：开发宿主的 `process.dataDir` 仍按应用 id 落在 `%APPDATA%\com.mend.app`，而正式包用 `dataDir` 指向 `%APPDATA%\mend`；两边不同，开发隔离分三层，缺一层就会漏：
+  1. 数据目录 —— `scripts/dev.mjs` 注入 `MEND_DATA_DIR=<仓库>\.tmp\dev-appdata\mend`（原生 `init` 里的 `env_data_dir_override` 优先采信）：库文件、`preferences.json`、device key、`updates/`。
+  2. 宿主自身状态 —— 窗口边界（`nsh.window:main`）、nsh Storage（`storage.json`）、日志、更新包都写在宿主数据目录里，只改 `MEND_DATA_DIR` 拦不住；Windows 上把子进程的 `APPDATA` 指到 `<仓库>\.tmp\dev-appdata`（Linux 用 `XDG_DATA_HOME`），整棵应用目录随之搬过去（库文件等落在 `.tmp\dev-appdata\mend`，宿主的 `storage.json` 仍按 id 落在 `.tmp\dev-appdata\com.mend.app`，正式目录没有新增文件；`NSH_DEV_APP_DIR` 无效，那是给移动端模拟器用的）。macOS 的路径挂在 `HOME` 下，改 `HOME` 会连 cargo/git 一起搬，因此只做第 1、3 层。
   3. 整机共享副作用 —— 开机自启的登录项名字固定（Windows `HKCU\...\Run` 的 `Mend`），开发宿主写它就会顶掉正式版的自启；`service::isolated()`（= 数据目录被环境变量覆盖）为真时 `autostart` 的读与写都是空操作。
   三者都落在 `.gitignore` 的 `/.tmp/` 里；`npm run dev:raw` 同样注入（只跳过进程/会话清理）。
 - **写权限自检**：`Vault.init` 在打开 SQLite 之前先探测数据目录与已存在库文件的写权限；不可写时返回 `db_readonly|...`（消息含路径），UI 按 `lib/errors.ts` 映射为中英文操作指引，不把 SQLite 底层的 `readonly` / `cannot open` 错误直接抛给用户。

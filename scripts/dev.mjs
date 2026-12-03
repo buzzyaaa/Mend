@@ -16,13 +16,13 @@
  *
  * 还有一个更重要的隔离：**开发阶段的一切都不落到正式版的目录里**。
  *
- *   1. 数据目录：宿主的 process.dataDir 与正式包完全相同（%APPDATA%\com.mend.app），
- *      所以这里给 `nsh dev` 注入 MEND_DATA_DIR=<仓库>\.tmp\dev-appdata\com.mend.app，
- *      原生 `init` 会优先采信它（库文件、偏好、device key、更新状态都跟着走）。
+ *   1. 数据目录：正式包用 nsh.json 的 `dataDir` 指向 %APPDATA%\mend，这里给
+ *      `nsh dev` 注入 MEND_DATA_DIR=<仓库>\.tmp\dev-appdata\mend，原生 `init`
+ *      会优先采信它（库文件、偏好、device key、更新状态都跟着走）。
  *   2. 宿主自己的状态：窗口大小/位置、nsh Storage（storage.json）、日志、更新包，
  *      都存在宿主的数据目录里，只靠 MEND_DATA_DIR 拦不住。Windows 上把子进程的
- *      APPDATA 指到 <仓库>\.tmp\dev-appdata，于是开发宿主的整棵应用目录变成
- *      .tmp\dev-appdata\com.mend.app，正式目录一个字节都不会被改写。
+ *      APPDATA 指到 <仓库>\.tmp\dev-appdata，于是开发宿主的整棵应用目录落到
+ *      .tmp\dev-appdata 下，正式目录一个字节都不会被改写。
  *   3. 整机共享的副作用：开机自启的登录项（HKCU Run / LaunchAgents / autostart）
  *      在隔离模式下由原生 `autostart` 直接跳过，不会把正式版的自启换成开发宿主。
  *
@@ -46,16 +46,11 @@ const passthrough = args.filter((arg) => arg !== '--dry-run' && arg !== '--raw')
 /** 开发宿主的 APPDATA 重定向目录（Windows 上整棵应用目录都落到这里）。 */
 const devAppData = join(root, '.tmp', 'dev-appdata')
 /** 正式版的数据目录，仅用来告警：绝不能让开发库指到它。 */
-const prodDataDir = join(
-  process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'),
-  'com.mend.app',
-)
+const prodDataDir = join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'mend')
 /** 开发库位置：环境变量显式指定优先，否则用仓库内被 .gitignore 忽略的 .tmp。 */
 const devDataDir =
   (process.env.MEND_DATA_DIR ?? '').trim() ||
-  (process.platform === 'win32'
-    ? join(devAppData, 'com.mend.app')
-    : join(root, '.tmp', 'dev-vault'))
+  (process.platform === 'win32' ? join(devAppData, 'mend') : join(root, '.tmp', 'dev-vault'))
 
 function log(message) {
   console.log(`[dev] ${message}`)

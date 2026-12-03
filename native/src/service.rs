@@ -256,6 +256,144 @@ fn migrate_vault(src: &Path, dst: &Path) {
     }
 }
 
+/// 旧版数据目录：由 nsh 的应用 id（`com.mend.app`）决定。0.6.23 起 nsh.json
+/// 用 `dataDir` 把目录改名为 `mend`，但老用户的库还在这些目录里，首次启动要
+/// 连库带偏好、设备密钥、图标包一起搬过去。
+fn legacy_data_dir() -> Option<PathBuf> {
+    let non_empty = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    if cfg!(windows) {
+        non_empty("APPDATA").map(|value| PathBuf::from(value).join("com.mend.app"))
+    } else if cfg!(target_os = "macos") {
+        non_empty("HOME").map(|value| {
+            PathBuf::from(value)
+                .join("Library")
+                .join("Application Support")
+                .join("com.mend.app")
+        })
+    } else {
+        non_empty("XDG_DATA_HOME")
+            .or_else(|| {
+                non_empty("HOME")
+                    .map(|value| PathBuf::from(value).join(".local/share").into_os_string())
+            })
+            .map(|value| PathBuf::from(value).join("com.mend.app"))
+    }
+}
+
+/// 递归复制 `src` 到 `dst`，不覆盖 `dst` 中已有的文件（宿主可能已经写好
+/// `storage.json` / 日志）。任何单个文件失败都跳过，不阻断启动。
+fn copy_tree(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let target = dst.join(entry.file_name());
+        if target.exists() {
+            continue;
+        }
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            copy_tree(&entry.path(), &target)?;
+        } else if kind.is_file() {
+            let _ = fs::copy(entry.path(), &target);
+        }
+    }
+    Ok(())
+}
+
+/// 从旧目录（`%APPDATA%\com.mend.app` 等）一次性迁移到 nsh.json `dataDir`
+/// 指定的新目录。只在新目录还没有库、旧目录里有库时动手；失败不阻断启动，
+/// 用户可以手动复制旧目录或用备份恢复。
+fn migrate_legacy_data_dir(new_dir: &Path) {
+    if let Some(old_dir) = legacy_data_dir() {
+        migrate_legacy_data_dir_from(&old_dir, new_dir);
+    }
+}
+
+/// 具体迁移动作，单独抽出便于用临时目录测试（不碰真实用户数据）。
+fn migrate_legacy_data_dir_from(old_dir: &Path, new_dir: &Path) {
+    if old_dir == new_dir || !old_dir.join("mend.db").exists() || new_dir.join("mend.db").exists() {
+        return;
+    }
+    let _ = copy_tree(old_dir, new_dir);
+    // 用户自选的库文件可能就在旧目录里（vault-location.json 存的是绝对路径）。
+    // 文件已经复制过去了，把指针也改成新目录，旧目录才可能彻底弃用。
+    let mut vault_paths: Vec<PathBuf> = Vec::new();
+    if let Some(path) = read_located_vault(old_dir) {
+        if let Ok(relative) = path.strip_prefix(old_dir) {
+            if !relative.as_os_str().is_empty() {
+                let relocated = new_dir.join(relative);
+                if relocated.exists() {
+                    let _ = write_located_vault(new_dir, &relocated);
+                }
+                vault_paths.push(path);
+            }
+        }
+    }
+    vault_paths.push(old_dir.join("mend.db"));
+    relocate_recent_vaults(old_dir, new_dir, &mut vault_paths);
+    relocate_device_keys(old_dir, new_dir, &vault_paths);
+}
+
+/// 偏好里的「最近使用的库」同样存绝对路径，旧目录里的路径要跟着搬迁。
+fn relocate_recent_vaults(old_dir: &Path, new_dir: &Path, vault_paths: &mut Vec<PathBuf>) {
+    let path = new_dir.join("preferences.json");
+    let Ok(raw) = fs::read_to_string(&path) else {
+        return;
+    };
+    let Ok(mut value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return;
+    };
+    let Some(recent) = value.get_mut("recentVaults").and_then(|v| v.as_array_mut()) else {
+        return;
+    };
+    let mut changed = false;
+    for item in recent.iter_mut() {
+        let Some(text) = item.as_str() else {
+            continue;
+        };
+        let old_path = PathBuf::from(text);
+        let Ok(relative) = old_path.strip_prefix(old_dir) else {
+            continue;
+        };
+        let new_path = new_dir.join(relative);
+        if !new_path.exists() {
+            continue;
+        }
+        vault_paths.push(old_path);
+        *item = serde_json::Value::String(new_path.display().to_string());
+        changed = true;
+    }
+    if changed {
+        if let Ok(updated) = serde_json::to_string(&value) {
+            let _ = fs::write(&path, updated);
+        }
+    }
+}
+
+/// 设备解锁密钥的文件名是库文件绝对路径的哈希（`device_key_path`）。库文件
+/// 搬到新目录后路径变了，密钥文件必须跟着改名，否则免主密码解锁会静默失效。
+fn relocate_device_keys(old_dir: &Path, new_dir: &Path, vault_paths: &[PathBuf]) {
+    for old_path in vault_paths {
+        let Ok(relative) = old_path.strip_prefix(old_dir) else {
+            continue;
+        };
+        if relative.as_os_str().is_empty() {
+            continue;
+        }
+        let new_path = new_dir.join(relative);
+        let old_hash = fnv1a64(&old_path.display().to_string().to_lowercase());
+        let new_hash = fnv1a64(&new_path.display().to_string().to_lowercase());
+        if old_hash == new_hash {
+            continue;
+        }
+        let from = new_dir.join(format!("device-unlock-{old_hash:016x}.key"));
+        let to = new_dir.join(format!("device-unlock-{new_hash:016x}.key"));
+        if from.exists() && !to.exists() {
+            let _ = fs::rename(from, to);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 库文件位置：用户可以在设置或解锁页自选一个 .menddb 文件
 // ---------------------------------------------------------------------------
@@ -1803,7 +1941,13 @@ pub async fn init(data_dir: Option<String>) -> Result<VaultStatus, String> {
     // 读写正式库，`MEND_DATA_DIR` 也就只在 headless 时才有机会生效。
     let resolved = match env_data_dir_override() {
         Some(dir) => dir,
-        None => resolve_data_dir(data_dir)?,
+        None => {
+            let dir = resolve_data_dir(data_dir)?;
+            // 只在实际启动时迁移：单测直接调 `init_sync` 传的临时目录不该把
+            // 正式库（及其库文件指针）复制进测试环境。
+            migrate_legacy_data_dir(&dir);
+            dir
+        }
     };
     init_sync(Some(resolved.display().to_string()))
 }
@@ -2038,9 +2182,9 @@ pub fn unlock_with_device_key() -> Result<VaultStatus, String> {
 
 /// Non-sensitive UI preferences as JSON (`""` when nothing was saved yet).
 ///
-/// Prefer this over nsh's `Storage`: `Storage` writes `storage.json` into
-/// `%APPDATA%\com.mend.app`, which an app the system started with lower
-/// privileges than that folder can never write (the write only reaches the log).
+/// Prefer this over nsh's `Storage`: `Storage` writes `storage.json` into the
+/// app data directory, which an app the system started with lower privileges
+/// than that folder can never write (the write only reaches the log).
 pub async fn load_preferences() -> Result<String, String> {
     load_preferences_sync()
 }
@@ -2066,6 +2210,60 @@ mod tests {
             notes: "# hello".into(),
             favorite: false,
         }
+    }
+
+    #[test]
+    fn legacy_data_dir_is_copied_once_without_overwriting_new_files() {
+        let base = std::env::temp_dir().join(format!("mend-migrate-{}", Uuid::new_v4()));
+        let old_dir = base.join("com.mend.app");
+        let new_dir = base.join("mend");
+        fs::create_dir_all(old_dir.join("icon-packs")).unwrap();
+        fs::create_dir_all(&new_dir).unwrap();
+        fs::write(old_dir.join("mend.db"), b"old-vault").unwrap();
+        fs::write(old_dir.join("preferences.json"), b"{\"lang\":\"zh-CN\"}").unwrap();
+        fs::write(old_dir.join("icon-packs").join("pack.json"), b"[]").unwrap();
+        fs::write(old_dir.join("custom.menddb"), b"user-vault").unwrap();
+        write_located_vault(&old_dir, &old_dir.join("custom.menddb")).unwrap();
+        let preferences = serde_json::json!({
+            "language": "zh-CN",
+            "recentVaults": [old_dir.join("custom.menddb").display().to_string()],
+        });
+        fs::write(old_dir.join("preferences.json"), preferences.to_string()).unwrap();
+        let old_key = fnv1a64(&old_dir.join("custom.menddb").display().to_string().to_lowercase());
+        fs::write(
+            old_dir.join(format!("device-unlock-{old_key:016x}.key")),
+            b"key",
+        )
+        .unwrap();
+        fs::write(new_dir.join("storage.json"), b"host-owned").unwrap();
+
+        migrate_legacy_data_dir_from(&old_dir, &new_dir);
+        assert_eq!(fs::read(new_dir.join("mend.db")).unwrap(), b"old-vault");
+        assert!(new_dir.join("icon-packs").join("pack.json").exists());
+        assert_eq!(
+            read_located_vault(&new_dir),
+            Some(new_dir.join("custom.menddb"))
+        );
+        let updated: serde_json::Value =
+            serde_json::from_slice(&fs::read(new_dir.join("preferences.json")).unwrap()).unwrap();
+        assert_eq!(
+            updated["recentVaults"][0],
+            new_dir.join("custom.menddb").display().to_string()
+        );
+        let new_key = fnv1a64(&new_dir.join("custom.menddb").display().to_string().to_lowercase());
+        assert!(new_dir.join(format!("device-unlock-{new_key:016x}.key")).exists());
+        assert_eq!(
+            fs::read(new_dir.join("storage.json")).unwrap(),
+            b"host-owned"
+        );
+
+        // 库已存在时不再迁移，避免旧数据反向覆盖用户正在用的新库。
+        fs::write(new_dir.join("mend.db"), b"new-vault").unwrap();
+        fs::write(old_dir.join("mend.db"), b"older-vault").unwrap();
+        migrate_legacy_data_dir_from(&old_dir, &new_dir);
+        assert_eq!(fs::read(new_dir.join("mend.db")).unwrap(), b"new-vault");
+
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

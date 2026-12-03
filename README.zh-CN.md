@@ -60,7 +60,7 @@ zip 里的 `Mend.exe` 故意保持固定文件名（不带版本号）——自�
 
 | 文件 | 作用 |
 | --- | --- |
-| `Mend-0.6.10-setup.exe` | 当前用户级 Inno Setup 安装器，会创建开始菜单条目与「已安装应用」记录；第一步选简体中文 / English。双击即可原地升级已装版本，并保留 `%APPDATA%\com.mend.app` 里的数据。 |
+| `Mend-0.6.10-setup.exe` | 当前用户级 Inno Setup 安装器，会创建开始菜单条目与「已安装应用」记录；第一步选简体中文 / English。双击即可原地升级已装版本，并保留 `%APPDATA%\mend` 里的数据（旧目录的库会在首次启动时自动迁移）。 |
 | `Mend-cnb-0.6.10-setup.exe` | CNB 版的安装器，内置 CNB 更新源，其余完全相同。 |
 
 安装器与自动更新是**两条独立通道**：它只是方便想装成常规应用的用户，更新器不接受它。安装器未做 Authenticode 签名，首次运行 SmartScreen 可能提示「未知发布者」（见[代码签名](#-代码签名)）。安装向导的语言会被升级安装与卸载向导沿用，与应用内语言偏好无关。
@@ -185,10 +185,10 @@ nsh package . --target windows # 产物：Mend/Mend.exe、Mend.zip、Mend-<版�
 
 ## 💾 数据与备份
 
-- 数据目录：Windows 为 `%APPDATA%\com.mend.app`（macOS 为 `~/Library/Application Support/com.mend.app`，Linux 为 `$XDG_DATA_HOME/com.mend.app`），可在应用内「设置」中查看。
+- 数据目录：Windows 为 `%APPDATA%\mend`（macOS / Linux 为 `~/AppData/Roaming/mend`），可在应用内「设置」中查看。应用 id 仍为 `com.mend.app`（与更新签名绑定），只是通过 `nsh.json` 的 `dataDir` 把目录名改成 `mend`。
 - 密码库为单文件 `mend.db`；敏感字段在 Rust 侧加密后才写入 SQLite。
 - 备份为 `mend-backup-*.mendbak` 加密文件：导出写入数据目录，恢复通过系统文件选择器读取。
-- 与旧 Tauri 版本完全兼容：应用 id、库名、schema、加密参数与备份格式均未改变，旧库和旧备份可直接打开，无需迁移。
+- 与旧 Tauri 版本完全兼容：应用 id、库名、schema、加密参数与备份格式均未改变。旧目录（如 `%APPDATA%\com.mend.app`）里的库会在首次启动时自动复制到新目录，旧备份可直接打开。
 
 ## 📚 文档索引
 

@@ -36,14 +36,14 @@
 - **cc-rs 报 `Cannot create temporary file ... Permission denied`**：构建脚本临时目录不可写。仓库 `.cargo/config.toml` 已把 `TMP`/`TEMP` 指向 `.tmp/build`；若手动删过该目录，恢复 `.tmp/build/.gitkeep` 或让 `dev-env.ps1` 重建。
 - **`failed to open ....crate / 拒绝访问 (os error 5)`**：`CARGO_HOME` 留在用户目录且缓存不全，编译 `.nsh/rust` 时触发下载。用 `.tools\cargo-home`（VS Code 任务与 `dev-env.ps1` 都会设置）。
 - **proc-macro2 的 `os error 145`**：Windows 上 build script 探测清理失败。任务与 `dev-env.ps1` 设置 `RUSTC_STAGE=1` 跳过探测。
-- **测试碰到真实库**：`nsh test .` 前设置 `MEND_DATA_DIR` 指向 `.tmp/test-data` 并清空；VS Code 的测试任务已内置。真实库在 `%APPDATA%\com.mend.app`，不要手动删。
+- **测试碰到真实库**：`nsh test .` 前设置 `MEND_DATA_DIR` 指向 `.tmp/test-data` 并清空；VS Code 的测试任务已内置。真实库在 `%APPDATA%\mend`，不要手动删；旧目录 `%APPDATA%\com.mend.app` 里的库只会在首次启动时被复制过来。
 - **不要在主 crate 上跑 `cargo test`**：当前没有 Tauri 主 crate；测试入口是 `core` 与 `native`。
 - **版本号同步**：`nsh.json`、`package.json`、`core/Cargo.toml` 三处要一致，否则产物版本信息不一致。
 - **打包不需要签名密钥**：`nsh package . --target windows` 只产未签名的 Windows 运行目录 / `Mend.exe` / `Mend.zip` / `Mend.iss`；装有 Inno Setup 6 时另有 `Mend-setup.exe`。发布 CI 会用 `scripts/patch-installer.mjs` 把输出名改成 `Mend-<版本>-setup.exe` 并加入中英双语语言页后重编译，详见 `docs/10-release-update.md`。签名 OTA 包也是发布流程的事。
 
 ## 数据位置
 
-- 真实库：`%APPDATA%\com.mend.app\mend.db`（macOS / Linux 对应平台数据目录），可在应用「设置」中查看。
+- 真实库：`%APPDATA%\mend\mend.db`（macOS / Linux 为 `~/AppData/Roaming/mend/mend.db`，由 `nsh.json` 的 `dataDir` 指定），可在应用「设置」中查看。
 - 测试库：`%MEND_DATA_DIR%`，仓库内约定为 `.tmp/test-data`，每次测试前清空。
 - 库文件、`.mendbak` 备份、`.nsh/out`、`.tmp/`、日志一律不进仓库。
 

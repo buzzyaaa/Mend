@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform: Windows / macOS / Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
-[![Version](https://img.shields.io/badge/Version-0.6.22-green.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.6.23-green.svg)](./CHANGELOG.md)
 
 English | [简体中文](./README.zh-CN.md)
 
@@ -64,7 +64,7 @@ The `Mend.exe` inside the zip keeps a fixed filename (no version) on purpose —
 
 | File | Purpose |
 | --- | --- |
-| `Mend-0.6.10-setup.exe` | Per-user Inno Setup installer. Adds a Start-menu entry and an "installed app" record; the first wizard page picks 简体中文 / English. Double-clicking an existing install upgrades it in place and keeps `%APPDATA%\com.mend.app`. |
+| `Mend-0.6.10-setup.exe` | Per-user Inno Setup installer. Adds a Start-menu entry and an "installed app" record; the first wizard page picks 简体中文 / English. Double-clicking an existing install upgrades it in place and keeps `%APPDATA%\mend` (older vaults are migrated on first launch). |
 | `Mend-cnb-0.6.10-setup.exe` | Same installer for the CNB variant, bundling the CNB update source. |
 
 The installer is **a separate channel from automatic updates** — it is simply a convenience for people who want a conventional installed app. It is not Authenticode-signed, so SmartScreen may warn on first run (see [Code signing](#-code-signing)). The installer wizard language is remembered for upgrades and for the uninstaller; it is independent of the in-app language setting.
@@ -189,10 +189,10 @@ Also `nsh.json` (app metadata and `rust: native` declaration), `theme.json` (des
 
 ## 💾 Data and backup
 
-- Data directory: `%APPDATA%\com.mend.app` on Windows (`~/Library/Application Support/com.mend.app` on macOS, `$XDG_DATA_HOME/com.mend.app` on Linux); viewable in the app's Settings.
+- Data directory: `%APPDATA%\mend` on Windows (`~/AppData/Roaming/mend` on macOS/Linux); viewable in the app's Settings. The app id stays `com.mend.app` (it is tied to update signing), but `nsh.json` `dataDir` gives the folder a shorter name.
 - The vault is a single file, `mend.db`; sensitive fields are encrypted in Rust before being written to SQLite.
 - Backups are encrypted `mend-backup-*.mendbak` files: export writes into the data directory, restore reads through the system file picker.
-- Fully compatible with the old Tauri version: app id, vault name, schema, crypto parameters and backup format are unchanged, so old vaults and backups open directly with no migration.
+- Fully compatible with the old Tauri version: app id, vault name, schema, crypto parameters and backup format are unchanged. Vaults in the old `%APPDATA%\com.mend.app` (or platform equivalent) are copied into the new directory on first launch; old backups open directly.
 
 ## 📚 Documentation
 

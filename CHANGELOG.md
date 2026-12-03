@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+## [0.6.23] - 2026-12-03
+
+#### Changed
+- **数据目录改名为 `mend`**：通过 `nsh.json` 的 `dataDir` 指定 `%APPDATA%\mend`（macOS / Linux 为 `~/AppData/Roaming/mend`），不再显示 `com.mend.app`。应用 id 保持 `com.mend.app`，以免破坏更新签名证书；旧目录里的库、偏好、设备密钥与图标包在首次启动时自动复制进新目录，库指针、最近库路径与按路径哈希命名的设备解锁密钥一并改写，已指定 `MEND_DATA_DIR` 的隔离库不受影响。
+
 ## [0.6.22] - 2026-12-02
 
 #### Fixed

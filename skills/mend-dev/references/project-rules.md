@@ -61,7 +61,7 @@ local/           本地私有：DEVLOG、调研、学习记录（已忽略，不
 
 ## 数据契约
 
-- 应用 id：`com.mend.app`；库文件：`mend.db`；schema v4。
+- 应用 id：`com.mend.app`（绑定更新签名，保持不变）；数据目录：`nsh.json` `dataDir` 指定为 `mend`（Windows `%APPDATA%\mend`）；库文件：`mend.db`；schema v4。
 - 加密：Argon2id 派生 KEK，DEK 由 KEK 包裹存 `meta`；字段用 XChaCha20-Poly1305 + AAD。
 - 备份：`mend-backup-*.mendbak`。
 - 旧 Tauri 版本的库与备份可直接打开，不需要迁移向导；改动这些格式等于破坏兼容性，必须先改 `docs/04` 并说明迁移方案。
