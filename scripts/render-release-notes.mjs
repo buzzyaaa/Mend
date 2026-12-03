@@ -1,7 +1,10 @@
 // Render release notes for GitHub and CNB with a concrete version.
-// GitHub: brief highlights in two separate blocks — all English, then all Chinese —
-//         followed by the shared template. CNB: Chinese block only.
-// Used by release.yml. Highlights live in release-highlights.{en,zh}.md.
+// GitHub: two separate blocks — all English (highlights + download details),
+//         then all Chinese (highlights + download details). No interleaving.
+// CNB:    Chinese block only (highlights + download details).
+// Used by release.yml. Source snippets:
+//   release-highlights.{en,zh}.md — brief "what's new" list
+//   release-details.{en,zh}.md    — download / update / icon-pack instructions
 // Usage: node scripts/render-release-notes.mjs <version-tag> <github-output> [cnb-output]
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -13,15 +16,31 @@ if (!version || !githubOutput) {
   process.exit(1)
 }
 
-const template = readFileSync(new URL('./release-notes.md', import.meta.url), 'utf8')
-const highlightsEn = readFileSync(new URL('./release-highlights.en.md', import.meta.url), 'utf8')
-const highlightsZh = readFileSync(new URL('./release-highlights.zh.md', import.meta.url), 'utf8')
+const base = new URL('./', import.meta.url)
+const read = (name) => readFileSync(new URL(name, base), 'utf8').trim()
+const template = read('release-notes.md')
+const highlightsEn = read('release-highlights.en.md')
+const highlightsZh = read('release-highlights.zh.md')
+const detailsEn = read('release-details.en.md')
+const detailsZh = read('release-details.zh.md')
 
-const render = (highlights) =>
-  template.replaceAll('%{version}', version).replaceAll('%{highlights}', highlights.trim())
+const render = (highlights) => template.replaceAll('%{highlights}', highlights)
 
-// GitHub: 两段各自成块，英文整段在前、中文整段在后，用标题明确分隔，不逐条混排。
-const githubHighlights = `## English\n\n${highlightsEn.trim()}\n\n## 中文\n\n${highlightsZh.trim()}`
+// GitHub: English block first, then Chinese block; each block = updates + download details.
+const githubHighlights = [
+  '## English',
+  '',
+  highlightsEn,
+  '',
+  detailsEn,
+  '',
+  '## 中文',
+  '',
+  highlightsZh,
+  '',
+  detailsZh,
+].join('\n')
 writeFileSync(githubOutput, render(githubHighlights))
-// CNB: 只有中文一段，保持原来的简洁样式。
-if (cnbOutput) writeFileSync(cnbOutput, render(highlightsZh.trim()))
+
+// CNB: Chinese only, no section heading (single-language release body).
+if (cnbOutput) writeFileSync(cnbOutput, render(`${highlightsZh}\n\n${detailsZh}`))
