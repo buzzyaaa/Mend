@@ -96,10 +96,10 @@ fn resolve_data_dir(provided: Option<String>) -> Result<PathBuf, String> {
         .map(str::trim)
         .filter(|dir| !dir.is_empty())
     {
-        return Ok(PathBuf::from(dir));
+        return Ok(native_path(&PathBuf::from(dir)));
     }
     if let Some(dir) = data_dir() {
-        return Ok(dir);
+        return Ok(native_path(&dir));
     }
     Err(coded(
         "vault",
@@ -128,7 +128,7 @@ fn env_data_dir_override() -> Option<PathBuf> {
         .find_map(|name| {
             std::env::var_os(name)
                 .filter(|dir| !dir.is_empty())
-                .map(PathBuf::from)
+                .map(|dir| native_path(&PathBuf::from(dir)))
         })
 }
 
@@ -419,7 +419,7 @@ fn read_located_vault(data_dir: &Path) -> Option<PathBuf> {
     if path.is_empty() {
         return None;
     }
-    Some(PathBuf::from(path))
+    Some(native_path(&PathBuf::from(path)))
 }
 
 fn write_located_vault(data_dir: &Path, path: &Path) -> Result<(), String> {
@@ -590,6 +590,23 @@ fn write_private_file(path: &Path, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// 把路径里的正斜杠换成平台原生分隔符。
+///
+/// `nsh.json` 的 `dataDir` 写成 `${homeDir}/AppData/Roaming/mend`，在 Windows
+/// 展开后就是 `C:\Users\x/AppData/Roaming/mend` 这种混合分隔符路径。传给
+/// `explorer.exe` 时它把 `/AppData/...` 当命令行开关，结果打开默认的「文档」
+/// 而不是目标目录；混合写法还会让「最近使用」把同一个库记成两条。所有进入
+/// 偏好/指针/文件管理器参数的路径都先过这一层。
+#[cfg(target_os = "windows")]
+fn native_path(path: &Path) -> PathBuf {
+    PathBuf::from(path.to_string_lossy().replace('/', "\\"))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn native_path(path: &Path) -> PathBuf {
+    path.to_path_buf()
+}
+
 /// 用系统文件管理器打开一个目录。
 ///
 /// 不用 nsh 的 `reveal_path`（`SHOpenFolderAndSelectItems`）作为首选：
@@ -602,7 +619,7 @@ fn spawn_opener(dir: &Path) -> Result<(), String> {
     /// 不弹控制台窗口。
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     std::process::Command::new("explorer.exe")
-        .arg(dir)
+        .arg(native_path(dir))
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .map(|_| ())
@@ -639,7 +656,7 @@ fn spawn_revealer(file: &Path) -> Result<(), String> {
     /// 不弹控制台窗口。
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     std::process::Command::new("explorer.exe")
-        .arg(format!("/select,{}", file.display()))
+        .arg(format!("/select,{}", native_path(file).display()))
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .map(|_| ())
@@ -797,7 +814,7 @@ pub fn switch_vault_sync(path: Option<String>) -> Result<VaultStatus, String> {
 
     let target = match path.as_deref().map(str::trim).filter(|raw| !raw.is_empty()) {
         Some(raw) => {
-            let path = PathBuf::from(raw);
+            let path = native_path(&PathBuf::from(raw));
             if path.is_dir() {
                 return Err(coded(
                     "vault",
@@ -2264,6 +2281,23 @@ mod tests {
         assert_eq!(fs::read(new_dir.join("mend.db")).unwrap(), b"new-vault");
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn native_path_removes_forward_slashes_on_windows() {
+        // nsh.json 的 dataDir 用正斜杠，展开后是混合分隔符；规范成反斜杠后
+        // explorer.exe 才不会把 "/AppData/..." 误当命令行开关而打开「文档」。
+        let mixed = if cfg!(target_os = "windows") {
+            PathBuf::from(r"C:\Users\me/AppData/Roaming/mend")
+        } else {
+            PathBuf::from("/home/me/AppData/Roaming/mend")
+        };
+        let normalized = native_path(&mixed);
+        if cfg!(target_os = "windows") {
+            assert_eq!(normalized, PathBuf::from(r"C:\Users\me\AppData\Roaming\mend"));
+        } else {
+            assert_eq!(normalized, mixed);
+        }
     }
 
     #[test]

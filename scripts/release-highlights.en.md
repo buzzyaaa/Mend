@@ -1,0 +1,3 @@
+- **Database section**: Settings now shows a "Recent" vault list (up to 3 rows, scrollable). Click a row to switch databases; the remove button only clears the reference — the file on disk is left untouched.
+- Renamed the "Database file" section to "Database".
+- Fixed "Open icon folder" opening Documents instead of the app's `icon-packs` directory (mixed path separators passed to Explorer).

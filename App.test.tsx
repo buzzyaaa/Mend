@@ -211,13 +211,13 @@ test('sets up a vault, creates an entry, and locks', async () => {
   expect(app.shows('id:settings-nav-vault')).toBe(true)
   expect(app.shows('id:settings-nav-update')).toBe(true)
   expect(app.shows('id:settings-nav-about')).toBe(false)
-  // 回归：点靠尾部的「数据库文件」时滚动被夹到触底，高亮必须收敛到点击意图，
+  // 回归：点靠尾部的「数据库」时滚动被夹到触底，高亮必须收敛到点击意图，
   // 不能被触底判定抢成最后分区（程序化滚动锁 + 意图收敛）。
   // 用「未选中色」做基准，浅/深色主题都成立。
-  const inactiveColor = app.spanStyle('id:settings-nav-vault >> text:Database file').color
+  const inactiveColor = app.spanStyle('id:settings-nav-vault >> text:Database').color
   await app.press('id:settings-nav-vault')
   await app.wait(800)
-  expect(app.spanStyle('id:settings-nav-vault >> text:Database file').color).not.toBe(inactiveColor)
+  expect(app.spanStyle('id:settings-nav-vault >> text:Database').color).not.toBe(inactiveColor)
   // 设置页已页面化：靠左侧导航的「列表」返回，不再有弹窗时代的关闭按钮。
   await app.press('id:nav-entries')
   // 预设值已改为左侧导航的独立页面，点进去再回密码列表。
@@ -461,7 +461,7 @@ test('phone settings is a single scroll page without quick nav', async () => {
   await app.waitFor('text:Appearance & behavior')
   expect(app.shows('id:settings-nav-update')).toBe(false)
   expect(app.shows('id:settings-hub-update')).toBe(false)
-  expect(app.texts()).toContain('Database file')
+  expect(app.texts()).toContain('Database')
   expect(app.texts()).toContain('Update')
   expect(app.shows('id:settings-check-update')).toBe(true)
   expect(app.texts()).toContain('Desktop app')
@@ -652,6 +652,49 @@ test('switch database menu lists recent vaults and quick actions', async () => {
   await app.press('id:nav-switch-recent-0')
   await app.wait(150)
   expect(app.texts()).toContain('Passwords')
+})
+
+// 设置页「数据库」卡片里的最近列表：每行可切库、右侧只删引用；删除后偏好
+// 不再含该路径，但测试里的 savePreferences 是空实现，靠列表 DOM 消失验证。
+test('settings database card lists recent vaults and removes only the reference', async () => {
+  const app = await open(
+    './App.tsx',
+    preferencesModule(
+      JSON.stringify({
+        recentVaults: ['C:/Vaults/Work.menddb', 'D:/Backup/Old-vault.menddb'],
+      }),
+    ),
+  )
+  // 前一个用例可能停在主界面，先锁定回到解锁页再走解锁流程。
+  if (app.shows('id:nav-lock')) {
+    await app.press('id:nav-lock')
+    await app.waitFor('label:Master password')
+  }
+  await app.waitFor('label:Master password')
+  if (app.shows('label:Confirm master password')) {
+    await app.type('label:Master password', 'test-password-1234')
+    await app.type('label:Confirm master password', 'test-password-1234')
+    await app.press('Create and enter')
+  } else {
+    await app.type('label:Master password', 'test-password-1234')
+    await app.press('text:Unlock')
+  }
+  await app.waitFor('text:Passwords')
+  await app.press('id:nav-settings')
+  await app.waitFor('text:Appearance & behavior')
+  await app.waitFor('id:settings-recent-vault-0')
+  expect(app.texts()).toContain('Work.menddb')
+  expect(app.texts()).toContain('Old-vault.menddb')
+  expect(app.shows('id:settings-recent-remove-0')).toBe(true)
+  // boot 会把当前库插到首位，所以 Work 在 index 1。删掉它的引用后，
+  // 文件名消失，但 Old-vault 与当前库两条都还在。
+  await app.press('id:settings-recent-remove-1')
+  await app.wait(100)
+  expect(app.texts()).not.toContain('Work.menddb')
+  expect(app.texts()).toContain('Old-vault.menddb')
+  expect(app.shows('id:settings-recent-vault-0')).toBe(true)
+  await app.press('id:nav-lock')
+  await app.waitFor('label:Master password')
 })
 
 // 关闭行为开关：设置里手动切换「关闭时缩到托盘」时，必须同时把 trayChoiceMade

@@ -9,7 +9,7 @@ import http from 'node:http'
 const API = 'https://api.cnb.cool'
 const token = process.env.CNB_TOKEN
 const [repo, tag, ...files] = process.argv.slice(2)
-// GitHub 与 CNB 共用同一份渲染好的简体中文发布说明，避免两边内容漂移。
+// CNB Release 只写中文发布说明（GitHub 版是英文在前、中文在后的双语版）。
 const releaseBody = process.env.RELEASE_BODY_FILE
   ? readFileSync(process.env.RELEASE_BODY_FILE, 'utf8')
   : `Mend ${tag} — 原生外壳构建。`

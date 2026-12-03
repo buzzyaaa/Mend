@@ -95,7 +95,9 @@ SQLite 单文件（应用层字段加密）
 `native/src/api.rs` 中的 `#[module] impl Vault` 导出给 TSX；`native/src/service.rs` 保存进程级 `Mutex<Backend>`。
 
 - **同步 vs 异步的分界线是「有没有昂贵 CPU / 阻塞 I/O」**，不是「能不能 async」。
-**最近使用的数据库**：左下 NavRail 的「切换」按钮（`nav-switch`）弹出 `Menu`，列出 `preferences().recentVaults` 里的库文件（只显示文件名，完整路径在 tooltip，当前库打勾），点选直接调 `switchToVaultFile(path)` → 现有 `applyVaultFile()` 切换流程（清内存、重跑 `boot()`，无需重启）；菜单另附「打开其他 / 新建 / 使用默认位置」入口。最近列表存在全局数据目录的 `preferences.json`（`recentVaults` 字段，去重、最多 8 个），由 `rememberVault()` 在启动与切库成功后维护——因为偏好文件不在库文件里，切库不会丢失这份历史。手机紧凑布局复用同一触发器，菜单向上弹出。
+**最近使用的数据库**：左下 NavRail 的「切换」按钮（`nav-switch`）弹出 `Menu`，列出 `preferences().recentVaults` 里的库文件（只显示文件名，完整路径在 tooltip，当前库打勾），点选直接调 `switchToVaultFile(path)` → 现有 `applyVaultFile()` 切换流程（清内存、重跑 `boot()`，无需重启）；菜单另附「打开其他 / 新建 / 使用默认位置」入口。设置页「数据库」卡片里另有同一份列表的可管理视图（`settings-recent-vault-<i>`）：最多露出 3 行、超出滚动，点行切库、右侧 `settings-recent-remove-<i>` 只删列表引用（调 `forgetVault()`，**绝不删除硬盘上的库文件**，UI 常驻提示说明）。最近列表存在全局数据目录的 `preferences.json`（`recentVaults` 字段，去重、最多 8 个），由 `rememberVault()` 在启动与切库成功后维护——因为偏好文件不在库文件里，切库不会丢失这份历史。注意删除当前库的引用后，下次 `boot()` 会把它记回列表首位（当前库本就该在最近列表里）；要彻底移除某条记录，先切到别的库再删。手机紧凑布局复用同一触发器，菜单向上弹出。
+
+**路径分隔符**：`nsh.json` 的 `dataDir` 写成 `${homeDir}/AppData/Roaming/mend`（正斜杠），在 Windows 展开后是 `C:\Users\x/AppData/Roaming/mend` 混合分隔符。这会让 `explorer.exe` 把 `/AppData/...` 当命令行开关，导致「打开图标文件夹 / 在文件夹中显示」跳到默认的「文档」；同一库还会因写法不同在 `recentVaults` 里出现两条。`service.rs` 的 `native_path()` 在 Windows 把 `/` 换成 `\`，并统一用在 `resolve_data_dir` / `env_data_dir_override` / `read_located_vault` / `switch_vault_sync` / `spawn_opener` / `spawn_revealer` 这些落盘点上。
 
   - 同步函数（绝大多数 CRUD、`status`、偏好读写、device key 开关）：nsh 在引擎线程内直接执行，所有 signal 写入都留在引擎线程，不存在续体线程问题。
   - `async fn`（`init` / `setup` / `unlock` / `change_password` / 库文件选择 / `reveal_vault_file` / `reveal_icon_packs_dir`）：用于把 Argon2id、文件对话框、文件管理器调用挪出引擎线程。

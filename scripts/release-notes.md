@@ -1,5 +1,7 @@
 Mend %{version} — 原生外壳构建。
 
+%{highlights}
+
 Windows：下载 Mend-<版本号>-setup.exe 安装（首次运行可选简体中文 / English；双击安装或就地升级），或下载 zip 免安装使用。
 Linux / macOS：下载对应平台的压缩包。
 应用数据目录中已有的库会原样打开，无需迁移。

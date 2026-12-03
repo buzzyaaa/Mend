@@ -49,12 +49,14 @@ import {
   settingsSectionRequest,
   showError,
   status,
+  switchToVaultFile,
   toast,
   toggleOfflineMode,
   useDefaultVaultFile,
   type SettingsSection,
 } from '../lib/state'
 import {
+  forgetVault,
   LAYOUT_SCALE_MAX,
   LAYOUT_SCALE_MIN,
   LAYOUT_SCALE_STEP,
@@ -89,6 +91,12 @@ import { Icon, type IconName } from './Icon'
 
 const AUTO_LOCK_OPTIONS = [0, 1, 5, 10, 15, 30, 60]
 const UPDATE_INTERVAL_OPTIONS = [0, 7, 30, 365]
+
+/** 最近库只显示文件名，完整路径在下方小字与 tooltip 里可读。 */
+function baseName(path: string): string {
+  const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+  return cut >= 0 ? path.slice(cut + 1) : path
+}
 
 /** 「关于」里的外链：整张卡都是点击区，图标只作平台识别。 */
 const ABOUT_LINKS: ReadonlyArray<{ key: string; icon: IconName; url: string }> = [
@@ -314,6 +322,12 @@ export function SettingsPage() {
     } catch (cause) {
       showError(cause)
     }
+  }
+
+  /** 只移除「最近使用」里的引用，绝不删除硬盘上的库文件。 */
+  function removeRecent(path: string) {
+    forgetVault(path)
+    toast(t('vault.removeRecentHint'), 'info', 5000)
   }
 
   /** 打开图标包目录，方便查看或删除已下载的完整包。 */
@@ -675,6 +689,68 @@ export function SettingsPage() {
                   disabled={!status().dbPath}
                   onPress={() => void copyText(status().dbPath)}
                 />
+              </View>
+              {/* 最近使用：最多露出 3 行，超出滚动；点选切换、右侧只删引用。 */}
+              <View class="gap-1.5">
+                <Text class="text-[11px] font-medium text-muted-foreground">
+                  {t('vault.recentTitle')}
+                </Text>
+                <If when={preferences().recentVaults.length > 0}>
+                  <Scroll class="max-h-[140px]" contentClass="gap-1">
+                    {preferences().recentVaults.map((path, index) => {
+                      const isCurrent = path === status().dbPath
+                      return (
+                        <View
+                          testID={`settings-recent-vault-${index}`}
+                          class="flex-row items-center gap-2 rounded-lg border border-border bg-muted/30 px-2.5 py-1.5"
+                        >
+                          <View class="w-3.5 shrink-0 items-center">
+                            {isCurrent ? (
+                              <Icon name="check" size={12} color={token('primary')} />
+                            ) : null}
+                          </View>
+                          {isCurrent ? (
+                            <Text class="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+                              {t('vault.currentBadge')}
+                            </Text>
+                          ) : null}
+                          <View
+                            role="button"
+                            testID={`settings-recent-switch-${index}`}
+                            accessibilityLabel={path}
+                            class="min-w-0 flex-1 cursor-pointer"
+                            onPress={() => {
+                              if (!isCurrent && !authBusy()) void switchToVaultFile(path)
+                            }}
+                          >
+                            <Text class="text-xs text-foreground" style={{ numberOfLines: 1 }}>
+                              {baseName(path)}
+                            </Text>
+                            <Text
+                              class="text-[10px] text-muted-foreground"
+                              style={{ numberOfLines: 1 }}
+                            >
+                              {path}
+                            </Text>
+                          </View>
+                          <IconButton
+                            icon="trash"
+                            label={t('vault.removeRecent')}
+                            testID={`settings-recent-remove-${index}`}
+                            tone="destructive"
+                            size={14}
+                            class="h-7 w-7 shrink-0"
+                            onPress={() => removeRecent(path)}
+                          />
+                        </View>
+                      )
+                    })}
+                  </Scroll>
+                </If>
+                <If when={preferences().recentVaults.length === 0}>
+                  <Text class="text-xs text-muted-foreground">{t('vault.noRecent')}</Text>
+                </If>
+                <Text class="text-[10px] text-muted-foreground">{t('vault.removeRecentHint')}</Text>
               </View>
               <View class={phone() ? 'gap-2' : 'flex-row flex-wrap gap-2'}>
                 <ActionButton

@@ -120,6 +120,13 @@ export function rememberVault(path: string | null | undefined): void {
   updatePreferences({ recentVaults: [path, ...rest].slice(0, MAX_RECENT_VAULTS) })
 }
 
+/** 只从「最近使用」移除引用，绝不碰硬盘上的库文件。
+ *  注意：如果移除的是当前库，下次启动 `boot()` 会再把它记回列表首位——
+ *  当前库本来就该出现在最近列表里，这是刻意的。 */
+export function forgetVault(path: string): void {
+  updatePreferences({ recentVaults: preferences().recentVaults.filter((item) => item !== path) })
+}
+
 function sanitize(raw: unknown): Preferences {
   if (!raw || typeof raw !== 'object') return { ...DEFAULTS }
   const value = raw as Partial<Preferences>

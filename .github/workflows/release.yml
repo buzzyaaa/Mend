@@ -562,20 +562,24 @@ jobs:
           path: dist/*.nshpkg
           if-no-files-found: error
 
-      # GitHub 与 CNB 共用 scripts/release-notes.md 的简体中文发布说明：
-      # 在这里渲染成 dist/release-body.md，GitHub 用 body_path 发布，
-      # cnb-sync 下载 artifact 后读同一文件写进 CNB Release，保证两边一致。
+      # GitHub 与 CNB 共用同一份模板，但更新简报语言不同：GitHub 英文在前、
+      # 中文在后，CNB 只写中文。两份都从 scripts/release-highlights.{en,zh}.md 读取。
+      # GitHub 用 dist/release-body.md，CNB 用 dist/release-body-cnb.md。
       - name: Render release notes
         shell: bash
         env:
           VERSION_TAG: ${{ env.APP_VERSION }}
-        run: node scripts/render-release-notes.mjs "$VERSION_TAG" dist/release-body.md
+        run: |
+          node scripts/render-release-notes.mjs "$VERSION_TAG" \
+            dist/release-body.md dist/release-body-cnb.md
 
       - name: Upload release notes for CNB sync
         uses: actions/upload-artifact@v4
         with:
           name: release-body
-          path: dist/release-body.md
+          path: |
+            dist/release-body.md
+            dist/release-body-cnb.md
           if-no-files-found: error
 
       # 只在 tag 推送时发 Release；手动触发不会把产物挂到分支名上。
@@ -619,8 +623,8 @@ jobs:
       - name: Sync to CNB release
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-          # 与 GitHub Release 同一份简体中文说明（随 artifact 下载到 dist）。
-          RELEASE_BODY_FILE: dist/release-body.md
+          # CNB Release 只用中文说明（GitHub 版是英文在前、中文在后）。
+          RELEASE_BODY_FILE: dist/release-body-cnb.md
         run: |
           if [ -z "$CNB_TOKEN" ]; then
             echo "::error::CNB_TOKEN secret is missing"

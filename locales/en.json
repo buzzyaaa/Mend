@@ -240,10 +240,13 @@
     "purgedMany": "Removed %{count} entries"
   },
   "vault": {
-    "sectionTitle": "Database file",
+    "sectionTitle": "Database",
     "current": "Current file",
     "recentTitle": "Recent",
     "noRecent": "No recent vaults — open a database file first",
+    "removeRecent": "Remove from recent",
+    "removeRecentHint": "Removing only deletes the reference in this list — the database file on disk stays untouched. Delete the file yourself if you no longer need it.",
+    "currentBadge": "Current",
     "switch": "Open another database file…",
     "create": "Create a database file…",
     "useDefault": "Use the default location",
