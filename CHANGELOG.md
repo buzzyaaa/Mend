@@ -7,6 +7,15 @@
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-04
+
+#### Fixed
+- **备份恢复到另一座库偶发失败**：异库恢复时新库文件名取 salt 的标准 Base64 前 8 位，字母表含 `/`，前缀一旦撞上斜杠就会把文件名变成两级路径，写盘报 `No such file or directory`（约 12% 概率）。改用 URL-safe Base64 生成前缀，并补回归测试覆盖触发该问题的 salt 样本。
+- **GitHub Actions Node 20 弃用警告**：checkout / cache 升到 v5，upload-artifact 升到 v6，download-artifact 升到 v7，action-gh-release 升到 v3，均为首个声明 Node 24 的大版本，消除 runner 强制 Node 24 产生的注解噪音。
+- **图标数据 JSON 的 Prettier 误报**：5 个由生成脚本写出的单行紧凑图标数据加入 `.prettierignore`，两个遗留代码文件补齐格式，全仓 Prettier 检查恢复全绿。
+
+> 本版含原生层变更，只提供完整安装包，不提供 OTA 代码包。
+
 ## [0.7.1] - 2026-12-04
 
 #### Added
