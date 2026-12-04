@@ -1226,6 +1226,89 @@ pub fn check_package_ready() -> Result<bool, String> {
         .is_file())
 }
 
+/// nsh 0.7.2 的 OTA 目录错位：JS 侧的 `downloadPackage` 把包写进引擎的
+/// `dataDir/updates`（我们这里是 `%APPDATA%\mend\updates`），但打包应用的
+/// 启动器 `updates::launch()` 从「系统支持目录 / app id / updates」读取
+///（`%APPDATA%\com.mend.app\updates`）。两侧不一致时，包下载、校验、重启
+/// 全都成功，启动器却永远看不到它，于是每次启动又弹同一个更新框。
+///
+/// 这里在重启前把已校验的 `next.nshpkg` 投递到启动器真正读取的位置，
+/// 并移除数据目录里的副本（避免升级后 `detectReadyPackage` 继续误报）。
+/// 启动器会用自己的 roots 重新验签，因此复制不降低安全性。
+const APP_ID: &str = "com.mend.app";
+
+fn launcher_support_dir() -> Result<PathBuf, String> {
+    let dir = if cfg!(target_os = "windows") {
+        std::env::var_os("APPDATA").map(PathBuf::from)
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME")
+            .map(|home| PathBuf::from(home).join("Library/Application Support"))
+    } else {
+        std::env::var_os("XDG_DATA_HOME")
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+            })
+    }
+    .ok_or_else(|| coded("vault", "无法定位启动器的更新目录：系统没有提供用户支持目录"))?;
+    Ok(native_path(&dir))
+}
+
+/// 把 `data_dir/updates/next.nshpkg` 投递到 `support_dir/<app id>/updates/`。
+/// 返回是否真的投递了包；没有包或两侧本来就是同一目录时返回 false。
+fn stage_package_for_launch_in(data_dir: &Path, support_dir: &Path) -> Result<bool, String> {
+    let source = data_dir.join(UPDATES_DIR).join(NEXT_PACKAGE_FILE);
+    if !source.is_file() {
+        return Ok(false);
+    }
+    let target_dir = native_path(&support_dir.join(APP_ID).join(UPDATES_DIR));
+    let target = target_dir.join(NEXT_PACKAGE_FILE);
+    if source == target {
+        return Ok(false);
+    }
+    fs::create_dir_all(&target_dir)
+        .map_err(|err| coded("vault", format!("创建启动器更新目录失败: {err}")))?;
+
+    // 同目录临时文件中转 + 原子改名：启动器不会读到写了一半的包。
+    let temp = target_dir.join(format!("next-{}.nshpkg.tmp", Uuid::new_v4()));
+    let result = (|| -> Result<(), String> {
+        fs::copy(&source, &temp)
+            .map_err(|err| coded("vault", format!("投递更新包失败: {err}")))?;
+        let expected = fs::metadata(&source)
+            .map_err(|err| coded("vault", format!("读取更新包大小失败: {err}")))?
+            .len();
+        let actual = fs::metadata(&temp)
+            .map_err(|err| coded("vault", format!("读取投递包大小失败: {err}")))?
+            .len();
+        if expected != actual {
+            return Err(coded("vault", "更新包投递不完整，请重试"));
+        }
+        fs::rename(&temp, &target)
+            .map_err(|err| coded("vault", format!("更新包就位失败: {err}")))?;
+        fs::remove_file(&source)
+            .map_err(|err| coded("vault", format!("清理已投递的更新包失败: {err}")))?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result?;
+    Ok(true)
+}
+
+/// `restartToPackage()` 前调用；隔离数据目录（开发/headless）不碰整机共享位置。
+pub fn stage_package_for_launch() -> Result<bool, String> {
+    if isolated() {
+        return Ok(false);
+    }
+    let backend = backend()?;
+    if backend.data_dir.as_os_str().is_empty() {
+        return Ok(false);
+    }
+    stage_package_for_launch_in(&backend.data_dir, &launcher_support_dir()?)
+}
+
 // ---------------------------------------------------------------------------
 // UI 偏好（非敏感；解锁前就要读，因此不进数据库）
 // ---------------------------------------------------------------------------
@@ -3089,5 +3172,28 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&other);
+    }
+
+    #[test]
+    fn stage_package_reaches_launcher_updates_dir() {
+        // nsh 的 JS updater 与打包启动器读的是两个不同的 updates 目录，
+        // 这里验证投递函数把包搬到启动器那一份并清掉数据目录里的副本。
+        let base = std::env::temp_dir().join(format!("mend-stage-{}", Uuid::new_v4()));
+        let data = base.join("data");
+        let support = base.join("support");
+        let from = data.join(UPDATES_DIR);
+        fs::create_dir_all(&from).unwrap();
+        fs::write(from.join(NEXT_PACKAGE_FILE), b"verified-package").unwrap();
+
+        assert!(stage_package_for_launch_in(&data, &support).unwrap());
+        assert_eq!(
+            fs::read(support.join(APP_ID).join(UPDATES_DIR).join(NEXT_PACKAGE_FILE)).unwrap(),
+            b"verified-package"
+        );
+        assert!(!from.join(NEXT_PACKAGE_FILE).exists());
+
+        // 没有包时是空操作；重复调用也不能凭空造包。
+        assert!(!stage_package_for_launch_in(&data, &support).unwrap());
+        let _ = fs::remove_dir_all(&base);
     }
 }

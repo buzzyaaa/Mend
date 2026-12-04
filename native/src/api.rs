@@ -331,4 +331,11 @@ impl Vault {
     pub async fn restore_backup(path: String, password: String) -> Result<RestoreInfo, String> {
         service::restore_backup(path, password).await
     }
+
+    /// Hand the verified OTA package to the launcher's own updates directory
+    /// before `restartToPackage()`. nsh 0.7.2 reads packages from the system
+    /// support directory while the updater writes to the app's custom dataDir.
+    pub fn stage_package_for_launch() -> Result<bool, String> {
+        service::stage_package_for_launch()
+    }
 }

@@ -118,6 +118,17 @@ nsh update-manifest dist\windows\*.zip \
 
 两道防线独立：门禁防「刚好下一版引入不兼容」，客户端防「用户攒了很多版本一次升级」。缺任何一道都可能让旧宿主收到跑不起来的代码包。
 
+## 7.2 自定义 dataDir 导致的 OTA 目录错位（0.6.26 → 0.6.28）
+
+nsh 0.7.2 两侧读写的更新目录不是同一个：
+
+- JS 运行时 `downloadPackage()` 把包写到 **`dataDir/updates`**；Mend 的 `dataDir` 在 0.6.23 改成 `%APPDATA%\mend`，所以包落在 `mend\updates\next.nshpkg`。
+- 打包应用的启动器 `updates::launch()` 却从 **`support_dir/<app id>/updates`** 读取（`support_dir` 在 Windows 是 `%APPDATA%`），也就是 `%APPDATA%\com.mend.app\updates`。
+
+结果是 OTA 包能下载、验签，`restartToPackage()` 也确实重启了，但启动器永远看不到包，每次启动又弹同一个更新框。0.6.27 的纯 CI 版就是一次实际事故。
+
+修复在 `native/src/service.rs` 的 `stage_package_for_launch()`：`restartToPackage()` 前把 `dataDir/updates/next.nshpkg` 原子投递到启动器目录并删掉数据目录副本（启动器会用自己的 roots 重新验签）。隔离数据目录（headless / `MEND_DATA_DIR`）下不碰整机共享位置。弹窗「无需重新下载」提示同时要求 `packageReadyInstallTs === 0`，避免已经试装过一次还显示误导文案。启动检查也不再让续装旁路跳过空闲 3 分钟。
+
 ## 8. 注意事项
 
 - 每次发布都要提高构建号；旧构建号的包会被拒绝（回滚保护）。

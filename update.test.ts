@@ -54,11 +54,11 @@ test('shell-only update is distinguished from a real app update', () => {
   expect(isShellOnlyUpdate(null)).toBe(false)
 })
 
-// 启动不立即查更新：必须连续空闲 3 分钟；只有续接上次未完成的安装才免等。
+// 启动不立即查更新：一律等连续空闲 3 分钟，续接未完成安装也不能插队。
 test('startup update check waits for a three-minute idle window', () => {
   expect(STARTUP_IDLE_DELAY_MS).toBe(180_000)
-  expect(shouldWaitForIdle(0, false)).toBe(true)
-  expect(shouldWaitForIdle(179_999, false)).toBe(true)
-  expect(shouldWaitForIdle(180_000, false)).toBe(false)
-  expect(shouldWaitForIdle(0, true)).toBe(false)
+  expect(shouldWaitForIdle(0)).toBe(true)
+  expect(shouldWaitForIdle(179_999)).toBe(true)
+  expect(shouldWaitForIdle(180_000)).toBe(false)
+  expect(shouldWaitForIdle(180_001)).toBe(false)
 })

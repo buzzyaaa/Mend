@@ -1,2 +1,3 @@
-- **Faster release builds**: Rust build caching now uses `Swatinem/rust-cache`. Cache keys automatically include the rustc version and compiler-related environment variables, so stale artifacts are less likely to be reused. Failed jobs also save their partial cache. CI and Release caches stay separated, and Linux dependencies install faster with a fixed `ubuntu-24.04` image plus package checks and retrying apt.
-- No user-visible changes: this release is identical to 0.6.26 apart from build infrastructure.
+- **Fixed the repeated OTA update prompt**: nsh's updater and launcher read different update directories, so the 0.6.26 → 0.6.27 package was downloaded, verified and "installed" but the old code kept running. The verified package is now handed to the launcher before restart and re-verified there.
+- **No update dialog on startup**: all startup checks, including resuming an unfinished update, wait for three minutes of inactivity. The "no re-download needed" hint is no longer shown after an install attempt has already failed.
+- This release includes native changes: full installers only, no OTA package.

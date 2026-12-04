@@ -228,9 +228,10 @@ export async function checkForUpdates(): Promise<void> {
   }
 }
 
-/** 是否还要等空闲窗口：续接未完成安装的旁路不受限制，其余启动检查必须等。 */
-export function shouldWaitForIdle(idleTimeMs: number, resume: boolean): boolean {
-  return !resume && idleTimeMs < STARTUP_IDLE_DELAY_MS
+/** 是否还要等空闲窗口：启动后一律等连续 3 分钟无操作，包括续接未完成的更新。
+ *  之前「续装」旁路会跳过等待，导致安装失败后的每一次启动都立刻弹框。 */
+export function shouldWaitForIdle(idleTimeMs: number): boolean {
+  return idleTimeMs < STARTUP_IDLE_DELAY_MS
 }
 
 /** 轮询等待「连续 N 毫秒没有操作」；用户一有动作，计时由 touchActivity 重置。 */
@@ -248,12 +249,12 @@ function waitForIdle(thresholdMs: number): Promise<void> {
 /** 启动时静默检查更新：按偏好里的频率节流，发现新版本才弹更新确认弹窗。
  *  与设置页的「立即检查」不同——这里不弹「已是最新版本」，不打扰日常启动。
  *
- *  启动后先等 3 分钟空闲再发请求，避免一进来就抢网/弹窗；这两条
- *  「把上次没走完的更新续上」的旁路连空闲等待和频率节流都跳过：
+ *  启动后一律先等连续 3 分钟无操作再发请求，避免一进来就抢网/弹窗；
+ *  「续接上次未完成的更新」只跳过频率节流（每次启动都查），但仍然等空闲：
  *  1. 数据目录里已有校验通过的代码包（上次下载完但没重启成功）——确认
- *     仍有新版本后直接弹安装弹窗，点确认即可安装，不用重新下载；
+ *     仍有新版本后弹安装弹窗，点确认即可安装，不用重新下载；
  *  2. 偏好里记着的待更新版本（上次下载完成但重启失败/被手动关闭）——
- *     只要该版本仍然可用就立即重新弹窗。 */
+ *     只要该版本仍然可用就重新弹窗。 */
 export async function checkForUpdatesOnStartup(): Promise<void> {
   // 开发/测试运行不检查：updater 在这类环境直接返回 null，且测试替身可能
   // 制造假更新弹窗干扰用例；生产包才真正请求。
@@ -271,8 +272,8 @@ export async function checkForUpdatesOnStartup(): Promise<void> {
   // last === 0 表示从未检查过，必定检查一次；days === 0 表示每次启动都查。
   if (!resume && last > 0 && days > 0 && Date.now() - last < days * 86_400_000) return
 
-  // 不在启动瞬间发请求：等 3 分钟空闲再查；续接上次未装完的更新除外。
-  if (shouldWaitForIdle(idleMs(), resume)) await waitForIdle(STARTUP_IDLE_DELAY_MS)
+  // 不在启动瞬间发请求：包括续装在内的所有路径都等 3 分钟空闲。
+  if (shouldWaitForIdle(idleMs())) await waitForIdle(STARTUP_IDLE_DELAY_MS)
 
   let target: UpdateTarget | null = null
   try {
@@ -392,6 +393,11 @@ export async function startUpdate(): Promise<void> {
       updateStage.set('download')
     }, INSTALL_WATCHDOG_MS)
     if (packageUpdate) {
+      // nsh 0.7.2 的 updater 写 dataDir/updates，启动器却从系统支持目录读。
+      // 投递失败就不重启，避免又回到「重启后仍是旧代码、再弹同一个框」。
+      if (!native.stagePackageForLaunch()) {
+        throw new Error(t('update.stageFailed'))
+      }
       await restartToPackage()
     } else if (appUpdate) {
       await installAndRestart()

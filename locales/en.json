@@ -300,6 +300,8 @@
     "layoutScaleSmall": "Small",
     "layoutScaleDefault": "Default",
     "layoutScaleLarge": "Large",
+    "particleBackground": "Animated particle background",
+    "particleBackgroundHint": "Draws slowly drifting curves and particles behind the interface. Turn it off to draw nothing and use no GPU or battery",
     "autoLock": "Auto-lock when idle",
     "autoLockHint": "Locks the vault after the chosen period without mouse or keyboard input",
     "off": "Off",
@@ -404,6 +406,7 @@
     "readyHint": "This update was fully downloaded and verified last time. The button below installs it directly and restarts the app — no re-download.",
     "pendingResume": "The last update did not finish. Install it now to continue.",
     "installStuck": "The update did not finish installing. If an update is already downloaded, it will continue on the next launch; you can also retry later.",
+    "stageFailed": "The update package could not be handed to the launcher. Please retry later; if it keeps failing, download the full installer from the website.",
     "shellLine": "Shell version %{version} (build %{build})",
     "packageLine": "Running code package %{version} (build %{build})",
     "shellOutdated": "The code package is updated, but the app shell is still old: some new features (like start on login) are unavailable. Use Check for updates above to download and install the full package to update the shell."

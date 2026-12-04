@@ -300,6 +300,8 @@
     "layoutScaleSmall": "小",
     "layoutScaleDefault": "默认",
     "layoutScaleLarge": "大",
+    "particleBackground": "动态粒子背景",
+    "particleBackgroundHint": "在界面底层绘制缓慢流动的曲线与粒子。关闭后背景完全不绘制，不占用显卡与电量",
     "autoLock": "空闲自动锁定",
     "autoLockHint": "超过设定时长无鼠标/键盘操作即锁定",
     "off": "关闭",
@@ -404,6 +406,7 @@
     "readyHint": "上次已把这个更新完整下载并通过校验，点击下面的按钮会直接安装并重启应用，不会重新下载。",
     "pendingResume": "上次的更新没有完成，建议现在把它装上。",
     "installStuck": "更新安装未能自动完成。若已有下载好的更新，下次启动应用时会自动继续；也可以稍后重试。",
+    "stageFailed": "更新包无法交给启动器安装，请稍后重试；若反复失败，请从官网下载完整安装包。",
     "shellLine": "外壳版本 %{version}（构建 %{build}）",
     "packageLine": "正在运行代码包 %{version}（构建 %{build}）",
     "shellOutdated": "代码包已更新，但客户端外壳仍是旧版：部分新功能（如开机自启）暂不可用。请在上方「检查更新」下载安装完整包以更新外壳。"

@@ -22,7 +22,10 @@ import { ActionButton, IconButton, MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame
 export function UpdateDialog() {
   const isPackage = () => updateTarget() === 'package'
   const isShellOnly = () => !isPackage() && isShellOnlyUpdate(updateApp())
-  const ready = () => isPackage() && updatePackageReady()
+  // 本地有过校验通过的包，但已尝试过直接安装（packageReadyInstallTs 非 0）
+  // 时不能再显示「无需重新下载」——上一版因为启动器读不到包就是这样循环的。
+  const ready = () =>
+    isPackage() && updatePackageReady() && preferences().packageReadyInstallTs === 0
   const resumed = () => {
     // shell-only 更新（代码已最新、仅外壳旧）不是「没装完的更新」，
     // 即使 pending 标记还没清也不能显示这个误导提示。

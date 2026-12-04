@@ -229,6 +229,13 @@ export function checkPackageReady(): boolean {
   return Vault.checkPackageReady()
 }
 
+/** 把已校验的 OTA 包投递到打包启动器实际读取的更新目录。
+ *  nsh 0.7.2 的 JS updater 写 `dataDir/updates`，启动器却读
+ *  `%APPDATA%/<app id>/updates`；不投递的话每次重启都看不到包。 */
+export function stagePackageForLaunch(): boolean {
+  return Vault.stagePackageForLaunch()
+}
+
 /** 条目网址对应的缓存站点图标（`data:` URI）；没有时为空串。
  *  同步、不联网：图标由原生侧的 `fetchSiteIcons` 抓回并缓存进库。 */
 export function siteIcon(url: string): string {
