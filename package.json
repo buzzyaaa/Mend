@@ -1,6 +1,6 @@
 {
   "name": "mend",
-  "version": "0.6.26",
+  "version": "0.6.27",
   "private": true,
   "type": "module",
   "description": "Local offline encrypted password manager (Native Shell / TSX + Rust)",

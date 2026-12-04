@@ -2,7 +2,7 @@
   "name": "Mend",
   "id": "com.mend.app",
   "dataDir": "${homeDir}/AppData/Roaming/mend",
-  "version": "0.6.26",
+  "version": "0.6.27",
   "build": 18,
   "icon": "assets/icon.png",
   "rust": "native",
@@ -28,7 +28,7 @@
     }
   },
   "window": {
-    "title": "Mend v0.6.26",
+    "title": "Mend v0.6.27",
     "closeOnPress": false,
     "restoreBounds": true,
     "defaultSize": {

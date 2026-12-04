@@ -32,9 +32,13 @@ async function listCaches() {
 }
 
 /** Group key: mend-cargo-<ns>-<os>-<arch>-..., nsh-<version>-<os>-<arch>.
- *  Older caches have no namespace, hence the separate regexes. */
+ *  Two cargo key formats exist: the old actions/cache one uses runner labels
+ *  (Windows/Linux/macOS + X64/ARM64), Swatinem/rust-cache uses Node's os.type()
+ *  (Windows_NT/Darwin/Linux + x64/arm64). Both are grouped so old entries get
+ *  pruned too; namespaces keep CI (dev) and Release (optimized) artifacts apart. */
 function groupOf(key) {
-  const cargo = /^mend-cargo-(.+?)-(Windows|Linux|macOS)-(X64|ARM64)-/.exec(key)
+  const cargo =
+    /^mend-cargo-(.+?)-(Windows_NT|Windows|Linux|Darwin|macOS)-(X64|ARM64|x64|arm64)-/.exec(key)
   if (cargo) return `mend-cargo-${cargo[1]}-${cargo[2]}-${cargo[3]}`
   if (key.startsWith('mend-cargo-')) return key.split('-').slice(0, 4).join('-')
   const nsh = /^nsh-(.+?)-(Windows|Linux|macOS)-(X64|ARM64)$/.exec(key)

@@ -1,7 +1,7 @@
 name: Set up Rust build cache
 description: >-
-  缓存 cargo registry 与统一 CARGO_TARGET_DIR。nsh 生成的 .nsh/rust 宿主、
-  native、core 三套工作区共用同一 target，避免每次构建/发布重新编译同一批依赖。
+  用 Swatinem/rust-cache 缓存 cargo registry 与统一 CARGO_TARGET_DIR。nsh 生成的
+  .nsh/rust 宿主、native、core 三套工作区共用同一 target，避免每次构建/发布重新编译同一批依赖。
 
 inputs:
   namespace:
@@ -15,18 +15,23 @@ runs:
     # namespace 区分 CI（dev profile）与 Release（opt-level=z + thin LTO）。
     # 两者混用同一组缓存时，最近保存的 CI 产物会盖过 Release 产物，导致
     # 每次发版第一个包仍要全量重编（实测 12~15 分钟）。
-    # key 里带 NSH_VERSION：升级外壳会重新生成 .nsh/rust 工程，旧缓存不可用。
-    # restore-keys 只按 namespace/OS/arch 前缀，锁文件小改时还能命中上一次的依赖产物。
+    # rust-cache 把 rustc 版本、CARGO_* 环境变量与工作区锁文件哈希进 key；
+    # env-vars 再带 NSH_VERSION（外壳升级会重新生成 .nsh/rust 工程）。
+    # cache-targets=false + cache-directories：三套工作区共用 runner.temp 下的
+    # 同一个 target，不能用默认的工作区 target 路径；cache-on-failure 让失败
+    # 的构建也能保存已编译的依赖，下次重试不再从零开始。
     - name: Restore cargo cache
-      uses: actions/cache@v4
+      uses: Swatinem/rust-cache@v2.9.3
       with:
-        path: |
-          ~/.cargo/registry
-          ~/.cargo/git
-          ${{ runner.temp }}/mend-cargo-target
-        key: mend-cargo-${{ inputs.namespace }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'native/Cargo.lock', 'nsh.json') }}-${{ env.NSH_VERSION }}
-        restore-keys: |
-          mend-cargo-${{ inputs.namespace }}-${{ runner.os }}-${{ runner.arch }}-
+        prefix-key: mend-cargo
+        shared-key: ${{ inputs.namespace }}
+        env-vars: NSH_VERSION
+        workspaces: |
+          core
+          native
+        cache-targets: false
+        cache-directories: ${{ runner.temp }}/mend-cargo-target
+        cache-on-failure: true
 
     - name: Export cargo env (Unix)
       if: runner.os != 'Windows'

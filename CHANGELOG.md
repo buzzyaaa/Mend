@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+## [0.6.27] - 2026-12-04
+
+#### Changed
+- **发布流水线提速**：Rust 构建缓存改用 `Swatinem/rust-cache`，key 自动纳入 rustc 版本与编译相关环境变量，失败 job 也保存缓存；CI/Release 缓存继续隔离，Linux 固定 `ubuntu-24.04` 并对 apt 安装加判重与超时重试。manifest job 末尾清理陈旧缓存（兼容两种 key 格式），避免 10GB 配额被占满。本次仅为 CI 变更，用户可见功能与 0.6.26 一致。
+
 ## [0.6.26] - 2026-12-04
 
 #### Added
