@@ -61,6 +61,8 @@ export interface Preferences {
   autoStart: boolean
   /** 界面整体缩放（1 = 100%）：由设置-外观里的滑块控制，只影响布局不改变字号系统设置。 */
   layoutScale: number
+  /** 背景 Shader 渐变动效。关掉后整层不渲染（零 GPU / CPU 占用）；默认开启。 */
+  gradientBackground: boolean
 }
 
 export type SortMode = 'updated' | 'title' | 'favorite' | 'manual'

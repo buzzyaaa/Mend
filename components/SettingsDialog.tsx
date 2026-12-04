@@ -17,6 +17,7 @@ import { t } from 'nsh/i18n'
 import { runningPackage, shellInfo } from 'nsh/updater'
 
 import { errorText } from '../lib/errors'
+import { PANEL_METRICS } from '../lib/panel-metrics'
 import {
   downloadIconPack,
   ICON_PACKS,
@@ -73,6 +74,7 @@ import {
   setCloseMinimizeToTray,
   setLanguage,
   setLayoutScale,
+  setGradientBackground,
   setSiteIcons,
   setTheme,
   setUpdateCheckIntervalDays,
@@ -93,6 +95,7 @@ import {
   WarningBanner,
 } from './ui'
 import { Icon, type IconName } from './Icon'
+import { LiquidGlass } from './LiquidGlass'
 
 const AUTO_LOCK_OPTIONS = [0, 1, 5, 10, 15, 30, 60]
 const UPDATE_INTERVAL_OPTIONS = [0, 7, 30, 365]
@@ -440,19 +443,30 @@ export function SettingsPage() {
   }
 
   return (
-    <View class={'min-h-0 flex-1 bg-background ' + (phone() ? 'flex-col' : 'flex-row')}>
-      {/* 设置子导航：只负责设置页内跳转，应用级跳转在最左 NavRail。 */}
+    <View class={'min-h-0 flex-1 ' + (phone() ? 'flex-col' : 'flex-row')}>
+      {/* 设置子导航：只负责设置页内跳转，应用级跳转在最左 NavRail。
+          与分类管理面板共用玻璃材质、圆角与上下留白；右边框画在卡片内缘。 */}
       <If when={fullNav()}>
         <View
-          class={
-            'shrink-0 gap-1 border-r border-border bg-card px-3 py-5 ' +
-            (windowSize().width >= FOUR_K_MIN ? 'w-[220px]' : 'w-[200px]')
-          }
+          class="shrink-0"
+          style={{
+            paddingTop: PANEL_METRICS.inset,
+            paddingBottom: PANEL_METRICS.inset,
+            width: windowSize().width >= FOUR_K_MIN ? 220 : 200,
+          }}
         >
-          <Text class="mb-2 px-2 text-sm font-semibold text-foreground">{t('nav.settings')}</Text>
-          <Each of={SECTIONS} key={(section) => section.key}>
-            {(section) => navRow(section())}
-          </Each>
+          <LiquidGlass
+            class="h-full w-full gap-1 px-3 py-5"
+            radius={PANEL_METRICS.radius}
+            specular={0.2}
+            tintAlpha={0.36}
+            style={{ borderRightWidth: 1, borderRightColor: token('border') }}
+          >
+            <Text class="mb-2 px-2 text-sm font-semibold text-foreground">{t('nav.settings')}</Text>
+            <Each of={SECTIONS} key={(section) => section.key}>
+              {(section) => navRow(section())}
+            </Each>
+          </LiquidGlass>
         </View>
       </If>
 
@@ -464,13 +478,17 @@ export function SettingsPage() {
           }}
           class="flex-1"
           contentClass={
-            'gap-4 w-full mx-auto pb-16 ' +
+            'w-full mx-auto pb-16 ' +
             (phone() ? 'px-4 pt-4 ' : 'px-6 pt-6 ') +
             (windowSize().width >= FOUR_K_MIN ? 'max-w-[1600px]' : 'max-w-[980px]')
           }
+          // 卡片间距与导航/分类面板的玻璃卡片一致，统一取 PANEL_METRICS.inset。
           // 手机窄视口下内容容器自动宽会溢出右缘：宽度显式取窗口宽，
           // 内边距仍由 contentClass 负责。
-          contentStyle={phone() ? { width: logicalWidth(windowSize().width) } : undefined}
+          contentStyle={{
+            gap: PANEL_METRICS.inset,
+            ...(phone() ? { width: logicalWidth(windowSize().width) } : {}),
+          }}
           onScroll={onScroll}
         >
           {/* 更新：版本信息 + 检查频率 + 手动检查与结果状态。 */}
@@ -735,6 +753,14 @@ export function SettingsPage() {
                     </View>
                   </View>
                 </Field>
+                <SwitchField
+                  checked={preferences().gradientBackground}
+                  onChange={(checked) => setGradientBackground(checked)}
+                  label={t('settings.gradientBackground')}
+                  hint={t('settings.gradientBackgroundHint')}
+                  testID="settings-particle-background"
+                  leading
+                />
                 <Field
                   label={t('settings.language')}
                   hint={t('settings.languageHint')}

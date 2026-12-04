@@ -34,6 +34,7 @@ const DEFAULTS: Preferences = {
   trayChoiceMade: false,
   autoStart: false,
   layoutScale: LAYOUT_SCALE_DEFAULT,
+  gradientBackground: true,
 }
 
 export const preferences = signal<Preferences>({ ...DEFAULTS })
@@ -133,6 +134,8 @@ function sanitize(raw: unknown): Preferences {
   const autoLock = Number(value.autoLockMinutes)
   const updateDays = Number(value.updateCheckIntervalDays)
   const lastCheck = Number(value.lastUpdateCheckTs)
+  // 旧版本把背景开关叫 particleBackground；沿用旧值，避免升级后偏好被重置。
+  const legacyBackground = (raw as { particleBackground?: boolean }).particleBackground
   return {
     language:
       typeof value.language === 'string' && value.language.trim() ? value.language.trim() : null,
@@ -165,6 +168,12 @@ function sanitize(raw: unknown): Preferences {
       typeof value.trayChoiceMade === 'boolean' ? value.trayChoiceMade : DEFAULTS.trayChoiceMade,
     autoStart: typeof value.autoStart === 'boolean' ? value.autoStart : DEFAULTS.autoStart,
     layoutScale: sanitizeLayoutScale(value.layoutScale),
+    gradientBackground:
+      typeof value.gradientBackground === 'boolean'
+        ? value.gradientBackground
+        : typeof legacyBackground === 'boolean'
+          ? legacyBackground
+          : DEFAULTS.gradientBackground,
   }
 }
 
@@ -271,6 +280,11 @@ export function setAutoStart(enabled: boolean): void {
 /** 界面缩放偏好：滑块每次变化即写入，App 根容器下一帧按新值重排。 */
 export function setLayoutScale(scale: number): void {
   updatePreferences({ layoutScale: scale })
+}
+
+/** 背景 Shader 渐变开关：关掉后背景层整层不渲染。 */
+export function setGradientBackground(enabled: boolean): void {
+  updatePreferences({ gradientBackground: enabled })
 }
 
 /** 逻辑视口宽度：缩放后界面实际按多大的逻辑宽度布局（物理宽度 / 缩放）。

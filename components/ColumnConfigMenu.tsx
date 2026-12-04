@@ -19,12 +19,21 @@ const COLUMNS: ReadonlyArray<{ key: ColumnKey; labelKey: string }> = [
  *  每项 `checked` 绑定 `preferences().visibleColumns[col]`，`closeOnSelect={false}`
  *  让菜单保持展开，可连续开关多列。
  *  保底：至少保留一列可见——已是最后一列可见时禁用该项，禁止把它也关掉。 */
-export function ColumnConfigMenu() {
+export function ColumnConfigMenu(props: { disabled?: boolean } = {}) {
   const visibleCount = computed(
     () => COLUMNS.filter((col) => preferences().visibleColumns[col.key]).length,
   )
 
-  const trigger = <ActionButton icon="settings" label={t('entry.columns')} testID="column-config" />
+  // 卡片视图下列配置不适用：按钮保持显示但禁用置灰，鼠标悬停显示禁止光标。
+  const trigger = (
+    <ActionButton
+      icon="settings"
+      label={t('entry.columns')}
+      testID="column-config"
+      disabled={props.disabled}
+      class={props.disabled ? 'opacity-45 cursor-not-allowed hover:bg-card' : ''}
+    />
+  )
 
   return (
     <Menu

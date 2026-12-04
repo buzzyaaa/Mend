@@ -258,7 +258,7 @@ export function EntryDataTable(props: { empty: NshNode }) {
   }
 
   return (
-    <View class="relative mx-4 mb-1 min-h-0 flex-1">
+    <View class="relative mx-4 mb-2.5 min-h-0 flex-1">
       <Each of={[columnSignature()]}>
         {() => (
           <DataTable
@@ -294,16 +294,18 @@ export function EntryDataTable(props: { empty: NshNode }) {
               // 命中的是它而非 cell 里的按钮，按钮自身的 cursor-pointer 会被挡住。
               // root 是 hit layer 的祖先，光标沿父链上溯到这里取到手型（表格 rowSelectable
               // 本就是可交互区，整表手型与卡片视图一致）。
-              root: 'cursor-pointer rounded-xl border border-border bg-card',
-              header: 'bg-secondary',
+              // 边框/表头/分割线统一用 primary 的半透明：浅色是淡蓝、夜间是深底透蓝，
+              // 都由同一个 token 派生，切换主题时自动跟随、不会突兀。
+              root: 'cursor-pointer rounded-xl border border-primary/20',
+              header: 'bg-primary/10',
               headerCell: 'px-2',
               headerContent: 'gap-1',
               cell: 'px-2',
-              row: '',
+              row: 'border-b border-primary/15',
               rowOdd: 'bg-muted/20',
               rowHover: 'bg-accent/70',
               rowSelected: 'bg-primary/5',
-              fixedEdge: 'bg-border',
+              fixedEdge: 'bg-primary/20',
               empty: 'p-6',
             }}
             renderCell={renderCell}
@@ -319,7 +321,7 @@ export function EntryDataTable(props: { empty: NshNode }) {
       </Each>
       <If when={categoryEdgeLeft() !== null}>
         <View
-          class="pointer-events-none absolute w-px bg-border"
+          class="pointer-events-none absolute w-px bg-primary/20"
           style={{
             left: categoryEdgeLeft() ?? 0,
             top: TABLE_BORDER_WIDTH + TABLE_HEADER_HEIGHT,

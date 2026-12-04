@@ -1,5 +1,5 @@
-import { Text, token, View } from 'nsh'
-import { Input, Switch } from 'nsh/base'
+import { Text, token, View, windowSize } from 'nsh'
+import { Input } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import {
@@ -23,11 +23,13 @@ import {
   viewMode,
   visibleEntries,
 } from '../lib/state'
+import { PANEL_METRICS } from '../lib/panel-metrics'
 import type { SortMode } from '../lib/types'
 import { ColumnConfigMenu } from './ColumnConfigMenu'
 import { EntryCardList } from './EntryCardList'
 import { EntryDataTable } from './EntryDataTable'
 import { Icon } from './Icon'
+import { LiquidGlass } from './LiquidGlass'
 import { ActionButton, EmptyState, IconButton, SelectField } from './ui'
 
 const SORT_OPTIONS: { value: SortMode; titleKey: string }[] = [
@@ -37,12 +39,18 @@ const SORT_OPTIONS: { value: SortMode; titleKey: string }[] = [
   { value: 'manual', titleKey: 'entry.sortManual' },
 ]
 
+/** 搜索框宽度：大卡片 61%，1000px 以下小屏放宽到 90%。 */
+const searchWidth = () => (windowSize().width < 1000 ? '90%' : '61%')
+
 function ColumnHeader() {
   return (
     <>
-      {/* 第一行：搜索 + 视图切换 + 新建 */}
-      <View class="flex-row items-center gap-2 px-4 pt-3">
-        <View class="relative h-9 flex-1 flex-row items-center gap-2 rounded-xl border border-input bg-card px-3">
+      {/* 第一行：搜索框独占一行，居中，宽度按卡片比例。 */}
+      <View class="flex-row justify-center px-4 pt-3">
+        <View
+          class="relative h-9 flex-row items-center gap-2 rounded-xl border border-input bg-card px-3"
+          style={{ width: searchWidth() }}
+        >
           <Icon name="search" size={15} color={token('muted-foreground')} />
           <Input
             value={keyword()}
@@ -67,42 +75,10 @@ function ColumnHeader() {
             />
           </If>
         </View>
-        <IconButton
-          icon="list"
-          label={t('entry.listView')}
-          active={viewMode() === 'list'}
-          class="h-9 w-9 rounded-xl border border-input"
-          testID="view-list"
-          onPress={() => setViewMode('list')}
-        />
-        <IconButton
-          icon="grid"
-          label={t('entry.cardView')}
-          active={viewMode() === 'card'}
-          class="h-9 w-9 rounded-xl border border-input"
-          testID="view-card"
-          onPress={() => setViewMode('card')}
-        />
-        <ActionButton
-          label={t('pasteImport.open')}
-          icon="upload"
-          variant="secondary"
-          class="h-9 rounded-xl px-3"
-          testID="paste-import"
-          onPress={() => pasteImportOpen.set(true)}
-        />
-        <ActionButton
-          label={t('entry.add')}
-          icon="plus"
-          variant="primary"
-          class="h-9 rounded-xl px-3"
-          testID="add-entry"
-          onPress={() => entryEditor.set({ id: null, categoryId: currentCategoryId() })}
-        />
       </View>
 
-      {/* 第二行：排序 / 显示密码 / 显示列 */}
-      <View class="flex-row items-center gap-2 px-4 py-2.5">
+      {/* 第二行：全部控件居中，统一 icon + 文字按钮样式，排序选择框排第一。 */}
+      <View class="flex-row flex-wrap items-center justify-center gap-2 px-4 pb-1 pt-2.5">
         <If when={!isTrashView() && !isArchiveView()}>
           <SelectField
             items={SORT_OPTIONS.map((option) => ({
@@ -113,32 +89,50 @@ function ColumnHeader() {
             onChange={(value) => {
               if (value) setSortMode(value as SortMode)
             }}
-            class="w-32"
+            class="w-28"
           />
         </If>
-        <View class="flex-1" />
-        <View
-          class="cursor-pointer flex-row items-center gap-2"
+        <ActionButton
+          label={t('entry.listView')}
+          icon="list"
+          variant={viewMode() === 'list' ? 'primary' : 'secondary'}
+          testID="view-list"
+          onPress={() => setViewMode('list')}
+        />
+        <ActionButton
+          label={t('entry.cardView')}
+          icon="grid"
+          variant={viewMode() === 'card' ? 'primary' : 'secondary'}
+          testID="view-card"
+          onPress={() => setViewMode('card')}
+        />
+        <ActionButton
+          label={t('pasteImport.open')}
+          icon="upload"
+          variant="secondary"
+          testID="paste-import"
+          onPress={() => pasteImportOpen.set(true)}
+        />
+        <ActionButton
+          label={t('entry.add')}
+          icon="plus"
+          variant="secondary"
+          testID="add-entry"
+          onPress={() => entryEditor.set({ id: null, categoryId: currentCategoryId() })}
+        />
+        <ActionButton
+          label={t('entry.showPasswords')}
+          icon={showPasswords() ? 'eye' : 'eye-off'}
+          variant={showPasswords() ? 'primary' : 'secondary'}
           onPress={() => setShowPasswords(!showPasswords())}
-        >
-          <Text class="text-[11px] text-muted-foreground">{t('entry.showPasswords')}</Text>
-          <Switch
-            checked={showPasswords()}
-            onChange={(event) => setShowPasswords(event.checked)}
-            accessibilityLabel={t('entry.showPasswords')}
-            trackClass="h-5 w-9 cursor-pointer flex-row items-center justify-start rounded-full bg-muted p-0.5 transition checked:bg-primary"
-            thumbClass="h-4 w-4 rounded-full bg-background checked:translate-x-4"
-          />
-        </View>
-        <If when={viewMode() === 'list'}>
-          <ColumnConfigMenu />
-        </If>
+        />
+        <ColumnConfigMenu disabled={viewMode() !== 'list'} />
       </View>
     </>
   )
 }
 
-export function EntryList() {
+export function EntryList(props: { glass?: boolean } = {}) {
   const count = () => visibleEntries().length
   const selectedCount = () => selectedIds().size
   const filtering = () => keyword().trim().length > 0
@@ -167,7 +161,7 @@ export function EntryList() {
           <ActionButton
             label={t('entry.add')}
             icon="plus"
-            variant="primary"
+            variant="secondary"
             onPress={() => entryEditor.set({ id: null, categoryId: currentCategoryId() })}
           />
         ) : undefined
@@ -175,7 +169,7 @@ export function EntryList() {
     />
   )
 
-  return (
+  const body = (
     <View class="flex-1 min-h-0">
       <ColumnHeader />
 
@@ -186,8 +180,13 @@ export function EntryList() {
         <EntryCardList empty={empty} />
       </If>
 
-      {/* 底部：记录总数（无分页）+ 多选批量操作 + 加载更多指示 */}
-      <View class="mx-4 mb-2 flex-row items-center gap-3 border-t border-border pt-2">
+      {/* 底部：记录总数（无分页）+ 多选批量操作 + 加载更多指示。
+          固定最小高度预留按钮（h-6 = 24px + pt-2 = 8px + border 1px），
+          选中与否整行高度不变，不会把上面的表格顶得跳动。 */}
+      <View
+        class="mx-4 mb-2 flex-row items-center justify-center gap-3 border-t border-border pt-2"
+        style={{ minHeight: 34 }}
+      >
         <Text class="text-[11px] font-medium text-foreground">{t('entry.listTitle')}</Text>
         <Text class="text-[11px] text-muted-foreground">
           {t('entry.records', { count: count() })}
@@ -219,11 +218,42 @@ export function EntryList() {
             onPress={clearSelection}
           />
         </If>
-        <View class="flex-1" />
         <If when={fieldsLoading()}>
           <Text class="text-[11px] text-muted-foreground">{t('entry.loadingMore')}</Text>
         </If>
       </View>
+    </View>
+  )
+
+  // 桌面版：与左侧分类面板同款玻璃卡片。左侧留白由分类面板自己负责，
+  // 这里只留上下和右边，避免两处边距叠加出双倍缝隙。
+  // 手机端嵌在整页里，保持贴边不加卡片。
+  return (
+    <View
+      class="h-full w-full"
+      style={
+        props.glass
+          ? {
+              paddingTop: PANEL_METRICS.inset,
+              paddingBottom: PANEL_METRICS.inset,
+              paddingRight: PANEL_METRICS.inset,
+            }
+          : undefined
+      }
+    >
+      <If when={!!props.glass}>
+        <LiquidGlass
+          class="h-full w-full"
+          radius={PANEL_METRICS.radius}
+          specular={0.2}
+          tintAlpha={0.36}
+        >
+          {body}
+        </LiquidGlass>
+      </If>
+      <If when={!props.glass}>
+        <View class="h-full w-full">{body}</View>
+      </If>
     </View>
   )
 }

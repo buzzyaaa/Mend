@@ -80,7 +80,10 @@ export function MainScreen() {
           <ResizablePanelGroup
             axis="horizontal"
             class="flex-1 min-h-0"
-            handleClass="w-px bg-border group-hover:bg-primary"
+            // handle 的 class/style 只画拖动指示线，不会在面板之间撑出空隙。
+            // 分类→列表的 20px 间距由 Sidebar 的右 padding 提供，这里保持 1px 热区，
+            // 抓手仍在两卡片中间；右边框由分类卡片自己画在卡片内缘，不画重复线。
+            handleClass="w-px bg-transparent"
             handleThumbClass="h-5 w-[3px] rounded-full bg-muted-foreground opacity-0 group-hover:opacity-40"
             onResize={(event) => setColumnSizes(event.sizes)}
           >
@@ -88,8 +91,8 @@ export function MainScreen() {
               <Sidebar />
             </ResizablePanel>
             <ResizablePanel minSize={560}>
-              <View class="h-full min-h-0 bg-background">
-                <EntryList />
+              <View class="h-full min-h-0">
+                <EntryList glass />
               </View>
             </ResizablePanel>
           </ResizablePanelGroup>
@@ -106,7 +109,7 @@ export function MainScreen() {
 
   return (
     <View
-      class="flex-1 bg-background"
+      class="flex-1"
       style={{
         paddingTop: 'env(safe-area-inset-top)',
         paddingBottom: 'env(safe-area-inset-bottom)',

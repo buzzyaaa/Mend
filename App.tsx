@@ -6,6 +6,7 @@ import { runningPackage } from 'nsh/updater'
 
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { Icon } from './components/Icon'
+import { GradientBackground } from './components/GradientBackground'
 import { ToastHost } from './components/ToastHost'
 import { ActionButton, FadeIn, Spinner } from './components/ui'
 import { MainScreen } from './screens/MainScreen'
@@ -25,7 +26,7 @@ import {
 
 function Splash() {
   return (
-    <View class="flex-1 items-center justify-center gap-3 bg-background">
+    <View class="flex-1 items-center justify-center gap-3">
       <View class="h-10 w-10 items-center justify-center rounded-xl bg-primary">
         <Icon name="shield" size={20} color={token('primary-foreground')} />
       </View>
@@ -40,7 +41,7 @@ function Fatal() {
   // 不能在函数体里 `const retrying = bootRetrying()`（会永远停在挂载时的值），
   // 否则重试中按钮既不禁用也不显示「重试中…」，重试失败后的 detail 也不会刷新。
   return (
-    <View class="flex-1 items-center justify-center bg-background p-5">
+    <View class="flex-1 items-center justify-center p-5">
       <View class="w-full max-w-[460px] gap-3 rounded-xl border border-border bg-card p-5 shadow-lg">
         <View class="flex-row items-center gap-2">
           <Icon name="alert-triangle" size={16} color={token('destructive')} />
@@ -122,6 +123,11 @@ function App() {
   // 写在 JSX 里（而非函数体）才能让 signal 读取成为绑定，拖动时下一帧就跟上。
   return (
     <View class="flex-1 overflow-hidden bg-background">
+      {/* 粒子背景铺满物理窗口、放在缩放容器之外：界面大小滑块不缩放它，
+          它也不会参与内部布局；偏好关闭时整层不渲染。
+          放在最底层：卡片、侧栏、导航自己带不透明的 bg-card，会盖住粒子，
+          粒子只从它们的间隙与页面空白处透出来，不压任何文字。 */}
+      <GradientBackground />
       <View
         testID="ui-scale-root"
         style={{

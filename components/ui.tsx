@@ -1,5 +1,5 @@
 import { cleanup, computed, effect, signal, Text, token, View } from 'nsh'
-import type { JSX } from 'nsh'
+import type { JSX, ViewStyle } from 'nsh'
 import {
   Button,
   ColorArea,
@@ -15,9 +15,11 @@ import {
 } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
+import { PANEL_METRICS } from '../lib/panel-metrics'
 import { touchActivity } from '../lib/state'
 
 import { Icon, type IconName } from './Icon'
+import { LiquidGlass } from './LiquidGlass'
 import { ToastHost } from './ToastHost'
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'primary-ghost' | 'danger' | 'danger-ghost'
@@ -129,13 +131,16 @@ export function ActionButton(props: {
   accessibilityLabel?: string
   testID?: string
 }) {
-  const variant = props.variant ?? 'secondary'
-  const base = props.paddingClass
-    ? BUTTON_CLASS[variant].replace('px-2.5', props.paddingClass)
-    : BUTTON_CLASS[variant]
+  // nsh 只在 JSX 属性表达式里追踪 signal；写成 const 快照会让 variant 停在首次渲染，
+  // 视图切换时激活态不会跟着变。统一包成函数在 JSX 里调用。
+  const variant = () => props.variant ?? 'secondary'
+  const base = () =>
+    props.paddingClass
+      ? BUTTON_CLASS[variant()].replace('px-2.5', props.paddingClass)
+      : BUTTON_CLASS[variant()]
   return (
     <Button
-      class={`${base} ${BUTTON_CURSOR} ${props.class ?? ''}`}
+      class={`${base()} ${BUTTON_CURSOR} ${props.class ?? ''}`}
       onPress={
         props.onPress
           ? () => {
@@ -154,13 +159,13 @@ export function ActionButton(props: {
             name={props.icon}
             size={14}
             color={
-              variant === 'primary'
+              variant() === 'primary'
                 ? token('primary-foreground')
-                : variant === 'primary-ghost'
+                : variant() === 'primary-ghost'
                   ? token('primary')
-                  : variant === 'danger'
+                  : variant() === 'danger'
                     ? '#ffffff'
-                    : variant === 'danger-ghost'
+                    : variant() === 'danger-ghost'
                       ? token('destructive')
                       : token('foreground')
             }
@@ -169,13 +174,13 @@ export function ActionButton(props: {
         {props.label ? (
           <Text
             class={
-              variant === 'primary'
+              variant() === 'primary'
                 ? 'text-xs font-medium text-primary-foreground'
-                : variant === 'primary-ghost'
+                : variant() === 'primary-ghost'
                   ? 'text-xs font-medium text-primary'
-                  : variant === 'danger'
+                  : variant() === 'danger'
                     ? 'text-xs font-medium text-white'
-                    : variant === 'danger-ghost'
+                    : variant() === 'danger-ghost'
                       ? 'text-xs font-medium text-destructive'
                       : 'text-xs font-medium text-foreground'
             }
@@ -196,6 +201,7 @@ export function IconButton(props: {
   active?: boolean
   size?: number
   class?: string
+  style?: ViewStyle
   testID?: string
   /** 图标色，不传时按 `tone` / `active` 取主题色（星标这类有状态的图标用 tone 上色）。 */
   iconColor?: string
@@ -237,6 +243,7 @@ export function IconButton(props: {
       }
       onMouseEnter={() => hovered.set(true)}
       onMouseLeave={() => hovered.set(false)}
+      style={props.style}
     >
       <Button
         testID={props.testID}
@@ -648,12 +655,17 @@ export function Badge(props: {
   )
 }
 
-/** 设置页卡片：白色 surface + 细边框 + 12px 圆角，内容间距统一。 */
+/** 设置页 / 预设页卡片：与导航、分类面板同款玻璃材质与圆角。 */
 export function SettingsCard(props: { children: JSX.Element; class?: string }) {
   return (
-    <View class={`gap-3 rounded-xl border border-border bg-card p-5 ${props.class ?? ''}`}>
+    <LiquidGlass
+      class={`gap-3 p-5 ${props.class ?? ''}`}
+      radius={PANEL_METRICS.radius}
+      specular={0.2}
+      tintAlpha={0.36}
+    >
       {props.children}
-    </View>
+    </LiquidGlass>
   )
 }
 

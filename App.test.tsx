@@ -873,3 +873,37 @@ test('appearance display-size slider applies and persists on drag', async () => 
   expect(app.shows('id:ui-scale-root')).toBe(true)
   expect(app.shows('text:Appearance & behavior')).toBe(true)
 })
+
+// 动态渐变背景：设置-外观的开关默认开启，点一下写回 false；偏好关掉后整层不渲染。
+test('appearance gradient background toggle persists', async () => {
+  let saved = ''
+  const app = await open('./App.tsx', {
+    modules: {
+      'mend/native': {
+        'Vault.loadPreferences': () => '',
+        'Vault.savePreferences': (json: string) => {
+          saved = json
+        },
+        'Vault.autoStartEnabled': () => false,
+      },
+    },
+  })
+  await app.waitUntil(() => app.shows('text:Passwords') || app.shows('label:Master password'))
+  if (!app.shows('text:Passwords')) {
+    await app.type('label:Master password', 'test-password-1234')
+    if (app.shows('label:Confirm master password')) {
+      await app.type('label:Confirm master password', 'test-password-1234')
+      await app.press('Create and enter')
+    } else {
+      await app.press('text:Unlock')
+    }
+    await app.waitFor('text:Passwords')
+  }
+
+  await app.press('id:nav-settings')
+  await app.waitFor('text:Appearance & behavior')
+  expect(app.shows('id:settings-particle-background')).toBe(true)
+  await app.press('id:settings-particle-background')
+  await app.wait(120)
+  expect(JSON.parse(saved).gradientBackground).toBe(false)
+})

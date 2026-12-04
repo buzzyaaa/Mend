@@ -2,6 +2,7 @@ import { PanResponder, Scroll, signal, Text, token, View } from 'nsh'
 import { Menu, MenuItem, MenuSeparator } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
+import { PANEL_METRICS } from '../lib/panel-metrics'
 import {
   bucket,
   categories,
@@ -14,7 +15,8 @@ import {
 import type { Category } from '../lib/types'
 import { CategoryIcon } from './CategoryIcon'
 import { Icon, type IconName } from './Icon'
-import { ActionButton, IconButton } from './ui'
+import { LiquidGlass } from './LiquidGlass'
+import { ActionButton } from './ui'
 
 const BUCKETS: { id: string; label: string; icon: IconName }[] = [
   { id: 'all', label: 'nav.all', icon: 'folder' },
@@ -255,73 +257,99 @@ export function Sidebar(props: { onNavigate?: () => void; compact?: boolean }) {
     dragOrder.set(null)
   }
 
-  return (
-    <View class="h-full w-full bg-card">
-      <Scroll class="flex-1" contentClass="gap-1 p-3">
-        {/* 分类管理标题 + 新增分类 */}
-        <View class="flex-row items-center justify-between px-1 pb-1 pt-1">
-          <Text class="text-sm font-semibold text-foreground">{t('nav.categoryManage')}</Text>
-          <IconButton
-            icon="plus"
-            label={t('nav.addCategory')}
-            size={15}
-            class="h-6 w-6 rounded-md bg-secondary"
-            onPress={() => categoryEditor.set({ id: null })}
-          />
-        </View>
+  // 桌面三列里的分类面板与左侧胶囊导航共用尺寸令牌：四边留白 + 圆角 + 玻璃材质。
+  // 手机上它嵌在弹窗 ModalFrame 里，弹窗已有自己的边距，这里保持实底贴边。
+  const body = (
+    <Scroll class="flex-1" contentClass="gap-1 p-3">
+      {/* 分类管理标题居中；新增分类只保留下方的主按钮，避免重复入口。 */}
+      <View class="flex-row items-center justify-center px-1 pb-1 pt-1">
+        <Text class="text-sm font-semibold text-foreground">{t('nav.categoryManage')}</Text>
+      </View>
 
-        {/* 系统分类 */}
-        <Each of={BUCKETS} key={(item) => item.id}>
-          {(item) => (
-            <BucketRow
-              id={item().id}
-              label={item().label}
-              icon={item().icon}
+      {/* 系统分类 */}
+      <Each of={BUCKETS} key={(item) => item.id}>
+        {(item) => (
+          <BucketRow
+            id={item().id}
+            label={item().label}
+            icon={item().icon}
+            onNavigate={props.onNavigate}
+          />
+        )}
+      </Each>
+
+      {/* 我的分组 */}
+      <View class="flex-row items-center justify-between px-1 pb-1 pt-4">
+        <Text class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          {t('nav.myGroups')}
+        </Text>
+      </View>
+
+      <If when={categories().length === 0}>
+        <Text class="px-2.5 py-1 text-xs text-muted-foreground">{t('sidebar.placeholder')}</Text>
+      </If>
+      <View class="flex-1 gap-0.5">
+        <Each of={shownCategories()} key={(item) => item.id}>
+          {(item, index) => (
+            <CategoryRow
+              category={item()}
+              index={index()}
+              dragging={draggingId() === item().id}
+              menuOpen={openMenuId() === item().id}
+              onMenuOpen={() => openMenuId.set(item().id)}
+              onMenuClose={() => openMenuId.set(null)}
               onNavigate={props.onNavigate}
+              onDragStart={(id) => draggingId.set(id)}
+              onDragPreview={previewOrder}
+              onDragCommit={() => void commitOrder()}
+              onDragCancel={() => dragOrder.set(null)}
+              onDragEnd={() => draggingId.set(null)}
             />
           )}
         </Each>
+      </View>
 
-        {/* 我的分组 */}
-        <View class="flex-row items-center justify-between px-1 pb-1 pt-4">
-          <Text class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            {t('nav.myGroups')}
-          </Text>
-        </View>
+      {/* 新建分组 */}
+      <ActionButton
+        label={t('nav.newGroup')}
+        icon="plus"
+        variant="secondary"
+        class="mt-2 w-full border-dashed"
+        onPress={() => categoryEditor.set({ id: null })}
+      />
+    </Scroll>
+  )
 
-        <If when={categories().length === 0}>
-          <Text class="px-2.5 py-1 text-xs text-muted-foreground">{t('sidebar.placeholder')}</Text>
-        </If>
-        <View class="flex-1 gap-0.5">
-          <Each of={shownCategories()} key={(item) => item.id}>
-            {(item, index) => (
-              <CategoryRow
-                category={item()}
-                index={index()}
-                dragging={draggingId() === item().id}
-                menuOpen={openMenuId() === item().id}
-                onMenuOpen={() => openMenuId.set(item().id)}
-                onMenuClose={() => openMenuId.set(null)}
-                onNavigate={props.onNavigate}
-                onDragStart={(id) => draggingId.set(id)}
-                onDragPreview={previewOrder}
-                onDragCommit={() => void commitOrder()}
-                onDragCancel={() => dragOrder.set(null)}
-                onDragEnd={() => draggingId.set(null)}
-              />
-            )}
-          </Each>
-        </View>
-
-        {/* 新建分组 */}
-        <ActionButton
-          label={t('nav.newGroup')}
-          icon="plus"
-          variant="secondary"
-          class="mt-2 w-full border-dashed"
-          onPress={() => categoryEditor.set({ id: null })}
-        />
-      </Scroll>
+  return (
+    <View
+      class="h-full w-full"
+      style={
+        props.compact
+          ? undefined
+          : {
+              paddingTop: PANEL_METRICS.inset,
+              paddingBottom: PANEL_METRICS.inset,
+              // 分类→主面板的 20px 间距只由这一侧提供：handle 的 style/class
+              // 只画分隔线，不会在面板之间撑出空隙，必须在卡片自身留白。
+              paddingRight: PANEL_METRICS.inset,
+            }
+      }
+    >
+      <If when={props.compact}>
+        <View class="h-full w-full overflow-hidden rounded-xl bg-card">{body}</View>
+      </If>
+      <If when={!props.compact}>
+        <LiquidGlass
+          class="h-full w-full"
+          radius={PANEL_METRICS.radius}
+          specular={0.2}
+          tintAlpha={0.36}
+          // 右侧调整宽度的分隔线画在卡片内缘：右边框靠里 1px，热区仍在面板边界。
+          style={{ borderRightWidth: 1, borderRightColor: token('border') }}
+        >
+          {body}
+        </LiquidGlass>
+      </If>
     </View>
   )
 }

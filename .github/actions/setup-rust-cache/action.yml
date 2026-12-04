@@ -15,8 +15,13 @@ runs:
     # namespace 区分 CI（dev profile）与 Release（opt-level=z + thin LTO）。
     # 两者混用同一组缓存时，最近保存的 CI 产物会盖过 Release 产物，导致
     # 每次发版第一个包仍要全量重编（实测 12~15 分钟）。
-    # rust-cache 把 rustc 版本、CARGO_* 环境变量与工作区锁文件哈希进 key；
+    # rust-cache 把 rustc 版本与 CARGO_* 环境变量进 key；
     # env-vars 再带 NSH_VERSION（外壳升级会重新生成 .nsh/rust 工程）。
+    # 刻意不传 workspaces：一旦传入，rust-cache 会把 core/native 的
+    # Cargo.toml/lock 哈希并入 key，而每次发版都会把 mend-core/mend-native
+    # 的版本号写进这两个文件，于是每次发布都是冷缓存（0.6.27/0.6.28 实测
+    # No cache found）。依赖增删由 cargo 自己处理，registry/target 里的旧产物
+    # 不会改变编译结果。
     # cache-targets=false + cache-directories：三套工作区共用 runner.temp 下的
     # 同一个 target，不能用默认的工作区 target 路径；cache-on-failure 让失败
     # 的构建也能保存已编译的依赖，下次重试不再从零开始。
@@ -26,9 +31,6 @@ runs:
         prefix-key: mend-cargo
         shared-key: ${{ inputs.namespace }}
         env-vars: NSH_VERSION
-        workspaces: |
-          core
-          native
         cache-targets: false
         cache-directories: ${{ runner.temp }}/mend-cargo-target
         cache-on-failure: true

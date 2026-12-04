@@ -11,6 +11,7 @@ import {
   removePreset,
   savePreset,
 } from '../lib/state'
+import { PANEL_METRICS } from '../lib/panel-metrics'
 import type { Preset, PresetInput } from '../lib/types'
 import { ActionButton, CardHeader, EmptyState, IconButton, SettingsCard, TextField } from './ui'
 
@@ -202,9 +203,13 @@ export function PresetsPage() {
   }
 
   return (
-    <View class="h-full min-h-0 flex-col bg-background">
+    <View class="h-full min-h-0 flex-col">
       <View class="min-h-0 flex-1">
-        <Scroll class="flex-1" contentClass="mx-auto w-full gap-4 px-6 pb-16 pt-6 max-w-[980px]">
+        <Scroll
+          class="flex-1"
+          contentClass="mx-auto w-full px-6 pb-16 pt-6 max-w-[980px]"
+          contentStyle={{ gap: PANEL_METRICS.inset }}
+        >
           {/* 页头并入首张卡片：标题/说明 + 右上角返回密码列表，表单收成同一行。 */}
           <SettingsCard>
             <CardHeader

@@ -2,6 +2,7 @@ import { colorScheme, signal, Text, token, View } from 'nsh'
 import { Menu, MenuItem, MenuSeparator } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
+import { NAV_RAIL_WIDTH, PANEL_METRICS } from '../lib/panel-metrics'
 import { preferences, toggleTheme } from '../lib/preferences'
 import {
   activePage,
@@ -14,6 +15,7 @@ import {
   useDefaultVaultFile,
 } from '../lib/state'
 import { Icon } from './Icon'
+import { LiquidGlass } from './LiquidGlass'
 import { IconButton } from './ui'
 
 /** 解锁后的功能导航栏：顶部依次是「密码列表 → 预设值」，底部一组依次是
@@ -63,14 +65,16 @@ export function NavRail(props: { compact?: boolean }) {
       margin={8}
       popupClass="max-h-[360px] min-w-[240px] rounded-lg border border-border bg-popover p-1.5 shadow-lg"
       trigger={
-        <View
-          role="button"
-          accessibilityLabel={t('nav.switchVault')}
+        <IconButton
+          icon="database"
+          label={t('nav.switchVault')}
           testID="nav-switch"
-          class="h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-dashed border-border transition hover:bg-accent"
-        >
-          <Icon name="database" size={18} color={token('muted-foreground')} />
-        </View>
+          size={22}
+          style={{ width: PANEL_METRICS.buttonSize, height: PANEL_METRICS.buttonSize }}
+          class="rounded-full"
+          // 自定义组件作 trigger 时 Menu 不会自动接管点击，显式开菜单。
+          onPress={() => switchOpen.set(true)}
+        />
       }
     >
       <Text class="px-2 py-1 text-[11px] text-muted-foreground">{t('vault.recentTitle')}</Text>
@@ -123,8 +127,9 @@ export function NavRail(props: { compact?: boolean }) {
       testID="nav-entries"
       active={activePage() === 'entries'}
       iconColor={activePage() === 'entries' ? token('primary') : undefined}
-      size={18}
-      class={'h-10 w-10 rounded-xl ' + (activePage() === 'entries' ? 'bg-primary/10' : '')}
+      size={22}
+      style={{ width: PANEL_METRICS.buttonSize, height: PANEL_METRICS.buttonSize }}
+      class={'rounded-full ' + (activePage() === 'entries' ? 'bg-primary/10' : '')}
       onPress={() => activePage.set('entries')}
     />
   )
@@ -136,8 +141,9 @@ export function NavRail(props: { compact?: boolean }) {
       testID="nav-presets"
       active={activePage() === 'presets'}
       iconColor={activePage() === 'presets' ? token('primary') : undefined}
-      size={18}
-      class={'h-10 w-10 rounded-xl ' + (activePage() === 'presets' ? 'bg-primary/10' : '')}
+      size={22}
+      style={{ width: PANEL_METRICS.buttonSize, height: PANEL_METRICS.buttonSize }}
+      class={'rounded-full ' + (activePage() === 'presets' ? 'bg-primary/10' : '')}
       onPress={() => activePage.set('presets')}
     />
   )
@@ -150,16 +156,18 @@ export function NavRail(props: { compact?: boolean }) {
         icon="lock"
         label={t('header.lock')}
         testID="nav-lock"
-        size={18}
-        class="h-10 w-10 rounded-xl"
+        size={22}
+        style={{ width: PANEL_METRICS.buttonSize, height: PANEL_METRICS.buttonSize }}
+        class="rounded-full"
         onPress={() => void lockVault()}
       />
       <IconButton
         icon={dark() ? 'sun' : 'moon'}
         label={t(dark() ? 'nav.themeToLight' : 'nav.themeToDark')}
         testID="nav-theme"
-        size={18}
-        class="h-10 w-10 rounded-xl"
+        size={22}
+        style={{ width: PANEL_METRICS.buttonSize, height: PANEL_METRICS.buttonSize }}
+        class="rounded-full"
         onPress={() => toggleTheme()}
       />
       <IconButton
@@ -168,8 +176,9 @@ export function NavRail(props: { compact?: boolean }) {
         testID="nav-offline"
         active={preferences().offline}
         iconColor={preferences().offline ? token('primary') : undefined}
-        size={18}
-        class={'h-10 w-10 rounded-xl ' + (preferences().offline ? 'bg-primary/10' : '')}
+        size={22}
+        style={{ width: PANEL_METRICS.buttonSize, height: PANEL_METRICS.buttonSize }}
+        class={'rounded-full ' + (preferences().offline ? 'bg-primary/10' : '')}
         onPress={() => toggleOfflineMode(!preferences().offline)}
       />
       {switcher}
@@ -179,8 +188,9 @@ export function NavRail(props: { compact?: boolean }) {
         testID="nav-settings"
         active={activePage() === 'settings'}
         iconColor={activePage() === 'settings' ? token('primary') : undefined}
-        size={18}
-        class={'h-10 w-10 rounded-xl ' + (activePage() === 'settings' ? 'bg-primary/10' : '')}
+        size={22}
+        style={{ width: PANEL_METRICS.buttonSize, height: PANEL_METRICS.buttonSize }}
+        class={'rounded-full ' + (activePage() === 'settings' ? 'bg-primary/10' : '')}
         onPress={() => activePage.set('settings')}
       />
     </>
@@ -196,12 +206,23 @@ export function NavRail(props: { compact?: boolean }) {
     )
   }
 
+  // 桌面竖栏：四边留白 / 胶囊内按钮到圆角边缘的间距统一取 PANEL_METRICS，
+  // 与分类管理面板同步。内层做成上下半圆的胶囊，玻璃材质由 LiquidGlass 提供。
+  // 外层只负责占位与留白，不画背景/边框，玻璃层的采样才能看到下面的极光背景。
   return (
-    <View class="h-full w-16 shrink-0 items-center gap-2 border-r border-border bg-secondary py-3">
-      {entriesButton}
-      {presetsButton}
-      <View class="flex-1" />
-      {bottomActions}
+    <View class="h-full shrink-0" style={{ width: NAV_RAIL_WIDTH, padding: PANEL_METRICS.inset }}>
+      <LiquidGlass
+        capsule
+        class="h-full w-full items-center gap-2"
+        style={{ paddingTop: PANEL_METRICS.buttonGap, paddingBottom: PANEL_METRICS.buttonGap }}
+        specular={0.34}
+        tintAlpha={0.16}
+      >
+        {entriesButton}
+        {presetsButton}
+        <View class="flex-1" />
+        {bottomActions}
+      </LiquidGlass>
     </View>
   )
 }

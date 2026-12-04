@@ -87,7 +87,7 @@ export function UnlockScreen(props: { mode: 'setup' | 'unlock' }) {
   )
 
   return (
-    <View class="flex-1 items-center justify-center bg-background p-4">
+    <View class="flex-1 items-center justify-center p-4">
       <View
         class="w-full max-w-[430px] gap-4 rounded-2xl border border-border bg-card p-5 shadow-lg"
         style={{ alignSelf: 'center' }}
