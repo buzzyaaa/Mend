@@ -43,7 +43,7 @@ jobs:
       # connector 据此确认「这个文件确实来自一次真实的 CI 构建」。
       - name: Upload unsigned artifact
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: unsigned-windows
           path: unsigned/*.zip

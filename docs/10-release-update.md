@@ -58,6 +58,8 @@ nsh certify --root keys/root.secret --key keys/release.pub \
 - `.github/actions/setup-nsh`：把 NSH 安装到 `${{ runner.temp }}/nsh`，按 `NSH_VERSION + OS + 架构` 缓存；缓存命中直接复用，不再下载。缓存未命中时对安装脚本与发布包下载各重试 5 次，规避 GitHub Release CDN 偶发 `618 jwt:expired`（官方 `install.sh` / `install.ps1` 用裸 `curl` / `Invoke-WebRequest`，失败一次就中断 workflow）。安装后校验 `nsh --version` 与锁定的外壳版本一致。
 - `.github/actions/setup-rust-cache`：把 `CARGO_TARGET_DIR` 统一到 `${{ runner.temp }}/mend-cargo-target`；`nsh` 生成的 `.nsh/rust` 宿主、`native`、`core` 三套工作区共用同一 target，避免每次构建/发布重新编译同一批依赖。缓存用 `Swatinem/rust-cache@v2.9.3`（`cache-directories` 指向共享 target、`cache-targets: false`、`cache-on-failure: true`），key 自动包含 rustc 版本与 `CARGO_*` 环境变量，`env-vars: NSH_VERSION` 让外壳升级自动失效，`shared-key` 承接 CI/Release namespace 隔离；**刻意不传 `workspaces`**，因为每次发版都会把 `mend-core`/`mend-native` 的版本号写进 `core`/`native` 的 `Cargo.toml`/lock，一旦把这些文件纳入 key 就会每次发版都冷缓存（0.6.27/0.6.28 实测 `No cache found`），依赖增删交给 cargo 自己处理。
 
+**Action 版本与 Node 24**：GitHub runner 已把 action 强制跑在 Node 24 上，仍声明 `node20` 的 action 会给每个 job 挂一条弃用注解。本项目统一停在「首个声明 `node24` 的 major」，不追更新的 major：`checkout@v5`、`cache@v5`、`upload-artifact@v6`（v5 仍 node20）、`download-artifact@v7`（v6 仍 node20）、`softprops/action-gh-release@v3`。升版本前先看上游仓库的 `action.yml` 里 `runs.using` 的实际值，不要凭记忆；同时核对 breaking changes 是否影响我们的用法（本项目 download 只用 `merge-multiple`，因此 v5 起「按 ID 单包下载不再嵌套目录」的变化不影响）。`Swatinem/rust-cache@v2.9.3` 与 `signpath@v3` 已是 node24，`dtolnay/rust-toolchain@stable` 是 composite action 不含 node runtime，都不用动。
+
 不使用第三方 GitHub 镜像作为 CI 默认源：runner 到 GitHub 本身很快，镜像只把偶发故障换成另一处不稳定源，且校验和也来自镜像时没有完整性收益。也不为 CI 引入 Docker 镜像——容器只能覆盖 Linux job，Windows/macOS 仍需原生安装，镜像维护成本高于缓存收益。
 
 ## 5. 发布流程（`release.yml`）

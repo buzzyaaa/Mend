@@ -22,7 +22,7 @@ runs:
     # nsh 根据自身 bin/ 目录定位 runtime/，所以整个目录要作为整体缓存。
     - name: Restore NSH from cache
       id: nsh-cache
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: |
           ${{ runner.temp }}/nsh
