@@ -4,3 +4,11 @@ local
 skills
 package-lock.json
 *.md
+
+# 生成脚本用 JSON.stringify() 写出的紧凑单行图标数据，故意不缩进。
+# 格式化会制造几十万行噪音，且下次运行生成脚本就会还原。
+assets/category-icons-soft3d-core.json
+assets/site-icons-extra.json
+assets/site-icons-logos-core.json
+icon-packs/category-icons-soft3d.json
+icon-packs/site-icons-logos.json

@@ -43,9 +43,7 @@ export function GeneratorDialog(props: {
   function generate() {
     generatorError.set('')
     try {
-      generated.set(
-        native.generatePassword({ length: normalizeLength(), ...generator() }),
-      )
+      generated.set(native.generatePassword({ length: normalizeLength(), ...generator() }))
     } catch (cause) {
       generatorError.set(errorText(cause))
     }
@@ -153,11 +151,7 @@ export function GeneratorDialog(props: {
               <Text class="flex-1 text-xs font-mono text-foreground">
                 {generated() || t('generator.placeholder')}
               </Text>
-              <ActionButton
-                label={t('generator.regenerate')}
-                icon="refresh"
-                onPress={generate}
-              />
+              <ActionButton label={t('generator.regenerate')} icon="refresh" onPress={generate} />
             </View>
           </Field>
           <If when={generatorError()}>
