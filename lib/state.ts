@@ -60,7 +60,8 @@ export const sortBy = signal<SortMode>('updated')
 export const activePage = signal<'entries' | 'presets' | 'settings'>('entries')
 
 /** 从其它页面跳到设置页的指定分区。每次请求用新对象，consumed 防止重复滚动。 */
-export type SettingsSection = 'appearance' | 'security' | 'vault' | 'icons' | 'update'
+export type SettingsSection =
+  'update' | 'appearance' | 'security' | 'vault' | 'backup' | 'icons' | 'about'
 export interface SettingsSectionRequest {
   section: SettingsSection
   consumed: boolean
@@ -113,6 +114,8 @@ export const updatePromptOpen = signal(false)
 export const updateTarget = signal<UpdateTarget | null>(null)
 /** 免主密码解锁是否已开启（由密钥文件是否存在决定）。 */
 export const deviceUnlockOn = signal(false)
+/** 上次备份的压缩包绝对路径（空串表示还没备份过）。 */
+export const backupPath = signal('')
 
 /** 是否有弹窗（Dialog）正在显示。
  *
@@ -420,6 +423,86 @@ export async function pickNewVaultFile(): Promise<void> {
 /** 回到数据目录里的默认库（`mend.db`）。原有自选文件的指针会被删掉。 */
 export async function useDefaultVaultFile(): Promise<void> {
   await applyVaultFile(null)
+}
+
+// ---------------------------------------------------------------------------
+// 数据备份：加密压缩包
+// ---------------------------------------------------------------------------
+//
+// 备份里的库和配置都用主密码派生的密钥加密，用户拿到的是普通 zip，但里面
+// 没有明文业务数据。恢复是破坏性操作：原生层已把原库改名留底，这里把内存
+// 中的明文状态清空并让界面回到锁定页，由用户用备份的主密码解锁新库。
+
+/** 进入设置页时同步原生层记下的上次备份位置。 */
+export function refreshBackupPath(): void {
+  try {
+    backupPath.set(native.lastBackupPath())
+  } catch {
+    backupPath.set('')
+  }
+}
+
+/** `Mend-backup-YYYYMMDD-HHMMSS.zip`，纯本地时间，不需要日期依赖。 */
+function backupFileName(): string {
+  const now = new Date()
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `Mend-backup-${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}.zip`
+}
+
+/** 备份目录优先取上次备份所在文件夹，否则取当前库所在目录。 */
+function backupDir(): string | null {
+  if (backupPath()) {
+    const cut = Math.max(backupPath().lastIndexOf('/'), backupPath().lastIndexOf('\\'))
+    if (cut > 0) return backupPath().slice(0, cut)
+  }
+  return vaultDir()
+}
+
+/** 选位置 + 写加密压缩包；由调用方负责 catch 并展示错误。取消时静默返回。 */
+export async function createDataBackup(password: string): Promise<void> {
+  const path = await native.pickBackupSavePath(
+    t('backup.saveTitle'),
+    t('backup.saveButton'),
+    backupDir(),
+    backupFileName(),
+  )
+  if (!path) return
+  const info = await native.createBackup(path, password)
+  backupPath.set(info.path)
+  toast(t('backup.done', { path: info.path }), 'success', 5000)
+}
+
+/** 在系统文件管理器里定位上次备份的压缩包。 */
+export async function openDataBackup(): Promise<void> {
+  await native.revealBackup()
+}
+
+/** 选压缩包并恢复；结束后界面回到锁定页，等待用备份的主密码解锁。 */
+export async function restoreDataBackup(password: string): Promise<void> {
+  const path = await native.pickBackupFile(
+    t('backup.restoreTitle'),
+    t('backup.restoreButton'),
+    backupDir(),
+  )
+  if (!path) return
+  const info = await native.restoreBackup(path, password)
+  clearSensitiveState()
+  backupPath.set(path)
+  status.set(await native.status())
+  try {
+    await loadPreferences()
+  } catch {
+    // 偏好不是恢复的必需项：读不出来就用默认值，不挡住解锁流程。
+  }
+  rememberVault(info.dbPath)
+  deviceUnlockOn.set(native.deviceUnlockEnabled() === true)
+  toast(
+    info.switched
+      ? t('backup.restoredSwitched', { path: info.dbPath })
+      : t('backup.restoredReplaced', { path: info.dbPath }),
+    'success',
+    6000,
+  )
 }
 
 export async function retryBoot(): Promise<void> {
@@ -1106,6 +1189,11 @@ let lastActivity = Date.now()
 
 export function touchActivity(): void {
   lastActivity = Date.now()
+}
+
+/** 距上次用户操作过去了多久（毫秒）：启动更新检查用它等空闲窗口。 */
+export function idleMs(): number {
+  return Date.now() - lastActivity
 }
 
 export function startAutoLock(): void {

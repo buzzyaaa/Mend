@@ -7,8 +7,8 @@ use nsh_core::prelude::*;
 
 use crate::autostart;
 use crate::dto::{
-    Category, CategoryInput, EntryInput, EntrySummary, EntryView, GeneratorOptions,
-    IconFetchReport, ListFilter, Preset, PresetInput, Settings, VaultStatus,
+    BackupInfo, Category, CategoryInput, EntryInput, EntrySummary, EntryView, GeneratorOptions,
+    IconFetchReport, ListFilter, Preset, PresetInput, RestoreInfo, Settings, VaultStatus,
 };
 use crate::service;
 
@@ -285,5 +285,50 @@ impl Vault {
     /// manager (creating it when needed).
     pub async fn reveal_icon_packs_dir() -> Result<(), String> {
         service::reveal_icon_packs_dir().await
+    }
+
+    // --- 数据备份 -------------------------------------------------------
+    //
+    // 压缩包里的库和配置都用主密码派生的密钥加密；zip 只是容器。恢复会校验
+    // 库结构并按库身份决定「替换当前库」还是「切换到另一座库」。
+
+    /// Full path of the most recent backup archive (`""` when never backed up).
+    pub fn last_backup_path() -> String {
+        service::last_backup_path()
+    }
+
+    /// System save dialog for the backup archive; `null` when cancelled.
+    pub async fn pick_backup_save_path(
+        title: String,
+        button_label: String,
+        start_dir: Option<String>,
+        file_name: String,
+    ) -> Result<Option<String>, String> {
+        service::pick_backup_save_path(title, button_label, start_dir, file_name).await
+    }
+
+    /// System open dialog for a backup archive; `null` when cancelled.
+    pub async fn pick_backup_file(
+        title: String,
+        button_label: String,
+        start_dir: Option<String>,
+    ) -> Result<Option<String>, String> {
+        service::pick_backup_file(title, button_label, start_dir).await
+    }
+
+    /// Write an encrypted backup archive to `path` (requires the master password).
+    pub async fn create_backup(path: String, password: String) -> Result<BackupInfo, String> {
+        service::create_backup(path, password).await
+    }
+
+    /// Show the last backup archive in the system file manager.
+    pub async fn reveal_backup() -> Result<(), String> {
+        service::reveal_backup().await
+    }
+
+    /// Restore an encrypted backup archive, replacing or switching the vault.
+    /// The vault ends up locked; unlock it with the archive's master password.
+    pub async fn restore_backup(path: String, password: String) -> Result<RestoreInfo, String> {
+        service::restore_backup(path, password).await
     }
 }

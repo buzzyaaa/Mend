@@ -18,6 +18,25 @@ pub struct VaultStatus {
     pub db_path: String,
 }
 
+/// Result of writing a backup archive.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct BackupInfo {
+    /// Full path of the ZIP archive that was written.
+    pub path: String,
+    /// Archive size in bytes.
+    pub size: u64,
+}
+
+/// Result of restoring a backup archive.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct RestoreInfo {
+    /// Full path of the database now in use.
+    pub db_path: String,
+    /// `true` when the archive held a different vault and we switched to it;
+    /// `false` when the current vault was replaced in place.
+    pub switched: bool,
+}
+
 /// One entry as shown in a list: no secret fields.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 pub struct EntrySummary {

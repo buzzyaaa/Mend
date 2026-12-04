@@ -20,7 +20,7 @@ const DEFAULTS: Preferences = {
   language: null,
   theme: 'system',
   autoLockMinutes: 15,
-  updateCheckIntervalDays: 7,
+  updateCheckIntervalDays: 0,
   lastUpdateCheckTs: 0,
   pendingUpdateVersion: '',
   pendingUpdateTs: 0,

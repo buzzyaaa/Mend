@@ -205,19 +205,29 @@ test('sets up a vault, creates an entry, and locks', async () => {
 
   await app.press('label:Settings')
   await app.waitFor('text:Appearance & behavior')
-  // 快速导航只剩四个分区，「关于」已并入更新卡，导航项不得残留。
+  // 快速导航含新增的「数据备份」分区；「关于」独立成最后一节，也有导航项。
   expect(app.shows('id:settings-nav-appearance')).toBe(true)
   expect(app.shows('id:settings-nav-security')).toBe(true)
   expect(app.shows('id:settings-nav-vault')).toBe(true)
+  expect(app.shows('id:settings-nav-backup')).toBe(true)
   expect(app.shows('id:settings-nav-update')).toBe(true)
-  expect(app.shows('id:settings-nav-about')).toBe(false)
-  // 回归：点靠尾部的「数据库」时滚动被夹到触底，高亮必须收敛到点击意图，
-  // 不能被触底判定抢成最后分区（程序化滚动锁 + 意图收敛）。
+  expect(app.shows('id:settings-nav-about')).toBe(true)
+  await app.press('id:settings-nav-backup')
+  await app.waitFor('id:settings-backup-create')
+  expect(app.shows('id:settings-backup-open')).toBe(true)
+  expect(app.shows('id:settings-backup-restore')).toBe(true)
+  // 回归：点击导航后高亮必须收敛到点击意图，不能被滚动判定抢成别的分区
+  // （程序化滚动锁 + 意图收敛）。
   // 用「未选中色」做基准，浅/深色主题都成立。
   const inactiveColor = app.spanStyle('id:settings-nav-vault >> text:Database').color
   await app.press('id:settings-nav-vault')
   await app.wait(800)
   expect(app.spanStyle('id:settings-nav-vault >> text:Database').color).not.toBe(inactiveColor)
+  // 「关于」独立成最后一节：点导航滚到底后高亮必须收敛到它，不被触底判定抢成前一节。
+  const aboutInactiveColor = app.spanStyle('id:settings-nav-about >> text:About').color
+  await app.press('id:settings-nav-about')
+  await app.wait(800)
+  expect(app.spanStyle('id:settings-nav-about >> text:About').color).not.toBe(aboutInactiveColor)
   // 设置页已页面化：靠左侧导航的「列表」返回，不再有弹窗时代的关闭按钮。
   await app.press('id:nav-entries')
   // 预设值已改为左侧导航的独立页面，点进去再回密码列表。

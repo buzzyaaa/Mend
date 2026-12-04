@@ -23,7 +23,14 @@ import {
   markUpdateChecked,
   preferences,
 } from './preferences'
-import { activePage, toast, updatePromptOpen, updateTarget, type UpdateTarget } from './state'
+import {
+  activePage,
+  idleMs,
+  toast,
+  updatePromptOpen,
+  updateTarget,
+  type UpdateTarget,
+} from './state'
 
 export interface UpdateState {
   busy: boolean
@@ -54,6 +61,10 @@ const DOWNLOAD_ATTEMPTS = 3
  *  成功路径的 promise 永不 resolve（进程要退出），若安装或重启在系统层
  *  卡住，没有这个看门狗 UI 就永远停在「安装中」。 */
 const INSTALL_WATCHDOG_MS = 45_000
+/** 启动后不立即请求更新：等用户连续 3 分钟没有操作再检查。
+ *  应用回到前台会重置空闲计时，避免用户切回来时被弹窗打断。 */
+export const STARTUP_IDLE_DELAY_MS = 3 * 60_000
+const IDLE_POLL_MS = 10_000
 
 function messageOf(error: unknown): string {
   if (error instanceof Error) return error.message
@@ -217,10 +228,28 @@ export async function checkForUpdates(): Promise<void> {
   }
 }
 
+/** 是否还要等空闲窗口：续接未完成安装的旁路不受限制，其余启动检查必须等。 */
+export function shouldWaitForIdle(idleTimeMs: number, resume: boolean): boolean {
+  return !resume && idleTimeMs < STARTUP_IDLE_DELAY_MS
+}
+
+/** 轮询等待「连续 N 毫秒没有操作」；用户一有动作，计时由 touchActivity 重置。 */
+function waitForIdle(thresholdMs: number): Promise<void> {
+  if (idleMs() >= thresholdMs) return Promise.resolve()
+  return new Promise((resolve) => {
+    const timer = setInterval(() => {
+      if (idleMs() < thresholdMs) return
+      clearInterval(timer)
+      resolve()
+    }, IDLE_POLL_MS)
+  })
+}
+
 /** 启动时静默检查更新：按偏好里的频率节流，发现新版本才弹更新确认弹窗。
  *  与设置页的「立即检查」不同——这里不弹「已是最新版本」，不打扰日常启动。
  *
- *  两条「把上次没走完的更新续上」的旁路，都会跳过频率节流：
+ *  启动后先等 3 分钟空闲再发请求，避免一进来就抢网/弹窗；这两条
+ *  「把上次没走完的更新续上」的旁路连空闲等待和频率节流都跳过：
  *  1. 数据目录里已有校验通过的代码包（上次下载完但没重启成功）——确认
  *     仍有新版本后直接弹安装弹窗，点确认即可安装，不用重新下载；
  *  2. 偏好里记着的待更新版本（上次下载完成但重启失败/被手动关闭）——
@@ -241,6 +270,9 @@ export async function checkForUpdatesOnStartup(): Promise<void> {
     pending !== '' || (updatePackageReady() && preferences().packageReadyInstallTs === 0)
   // last === 0 表示从未检查过，必定检查一次；days === 0 表示每次启动都查。
   if (!resume && last > 0 && days > 0 && Date.now() - last < days * 86_400_000) return
+
+  // 不在启动瞬间发请求：等 3 分钟空闲再查；续接上次未装完的更新除外。
+  if (shouldWaitForIdle(idleMs(), resume)) await waitForIdle(STARTUP_IDLE_DELAY_MS)
 
   let target: UpdateTarget | null = null
   try {

@@ -11,12 +11,15 @@
 use std::{
     collections::{HashMap, HashSet},
     fs,
+    io::{Cursor, Read, Write},
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, OnceLock},
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use mend_core::{
+    backup,
     crypto::DEK_LEN,
     db,
     db::{Connection, EntryRowEnc, PresetRowEnc},
@@ -30,11 +33,12 @@ use nsh_core::{
 };
 use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
+use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::icons;
 use crate::dto::{
-    Category, CategoryInput, EntryInput, EntrySummary, EntryView, GeneratorOptions,
-    IconFetchReport, ListFilter, Preset, PresetInput, Settings, VaultStatus,
+    BackupInfo, Category, CategoryInput, EntryInput, EntrySummary, EntryView, GeneratorOptions,
+    IconFetchReport, ListFilter, Preset, PresetInput, RestoreInfo, Settings, VaultStatus,
 };
 use crate::error::{coded, domain};
 
@@ -55,6 +59,13 @@ const PREFERENCES_FILE: &str = "preferences.json";
 /// 应用本身总得有个固定的地方记住选了哪个文件，这就是那个锚点；删除它即
 /// 回到数据目录里的默认 `mend.db`。
 const LOCATION_FILE: &str = "vault-location.json";
+/// 上次备份的位置（只存一个绝对路径，作用同库文件指针）。
+const BACKUP_LOCATION_FILE: &str = "backup-location.json";
+/// 备份压缩包内部文件名：清单不加密（只有格式信息），库与配置各自加密。
+const BACKUP_MANIFEST_FILE: &str = "manifest.json";
+const BACKUP_VAULT_FILE: &str = "vault.mendbak";
+const BACKUP_CONFIG_FILE: &str = "config.mendbak";
+const BACKUP_FORMAT: u32 = 1;
 
 struct Backend {
     data_dir: PathBuf,
@@ -1950,6 +1961,463 @@ fn clear_site_icons_sync() -> Result<u64, String> {
 // Exported module functions
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// 数据备份：加密压缩包（manifest + 加密的库 + 加密的配置）
+// ---------------------------------------------------------------------------
+//
+// `mend.db` **不是整库加密**（标题/网址/分类是明文，见 docs/04），把裸库文件
+// 塞进 zip 就上传网盘等于泄露「这台机器上有哪些账号」。这里复用 mend-core 的
+// `.mendbak` 容器：XChaCha20-Poly1305 + 主密码派生的 KEK，把整库字节与配置
+// 分别加密；zip 只是便于携带的容器，里面唯一明文是格式清单。
+//
+// 恢复时按库内 salt 判定「同一座库替换」还是「另一座库切换」：salt 是每库随机
+// 16 字节，既在库 meta 里也在 .mendbak 头部，天然就是库的身份标识。
+// 免主密码解锁的明文密钥**不进压缩包**——那等于把本机的解锁能力一起送走。
+
+fn backup_location_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(BACKUP_LOCATION_FILE)
+}
+
+/// 上次备份的压缩包路径；没有记录或记录损坏时为 `None`。
+fn read_last_backup(data_dir: &Path) -> Option<PathBuf> {
+    let raw = fs::read_to_string(backup_location_path(data_dir)).ok()?;
+    let value: serde_json::Value = serde_json::from_str(raw.trim()).ok()?;
+    let path = value.get("path")?.as_str()?.trim().to_string();
+    if path.is_empty() {
+        return None;
+    }
+    Some(native_path(&PathBuf::from(path)))
+}
+
+fn write_last_backup(data_dir: &Path, path: &Path) -> Result<(), String> {
+    let body = serde_json::json!({ "v": 1, "path": path.display().to_string() });
+    let text = serde_json::to_string_pretty(&body)
+        .map_err(|err| coded("vault", format!("序列化备份位置失败: {err}")))?;
+    write_private_file(&backup_location_path(data_dir), text.as_bytes())
+}
+
+/// 上次备份的压缩包路径（未备份过时为空串），供设置页决定是否禁用「打开备份」。
+pub fn last_backup_path() -> String {
+    match backend() {
+        Ok(backend) if !backend.data_dir.as_os_str().is_empty() => read_last_backup(&backend.data_dir)
+            .map(|path| path.display().to_string())
+            .unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+/// 选备份压缩包的保存位置；取消时 `None`。
+pub async fn pick_backup_save_path(
+    title: String,
+    button_label: String,
+    start_dir: Option<String>,
+    file_name: String,
+) -> Result<Option<String>, String> {
+    let mut dialog = SaveDialog::new().filter(FileFilter::new("Mend 备份压缩包", ["zip"]));
+    if !file_name.trim().is_empty() {
+        dialog = dialog.file_name(file_name);
+    }
+    if !button_label.trim().is_empty() {
+        dialog = dialog.button_label(button_label);
+    }
+    if !title.trim().is_empty() {
+        dialog = dialog.title(title);
+    }
+    if let Some(dir) = start_dir.filter(|dir| Path::new(dir).is_dir()) {
+        dialog = dialog.directory(dir);
+    }
+    match pick_save_path(dialog).await {
+        Ok(Some(path)) => Ok(Some(path.display().to_string())),
+        Ok(None) => Ok(None),
+        Err(err) => Err(coded("vault", format!("打开保存窗口失败: {err}"))),
+    }
+}
+
+/// 选要恢复的备份压缩包；取消时 `None`。
+pub async fn pick_backup_file(
+    title: String,
+    button_label: String,
+    start_dir: Option<String>,
+) -> Result<Option<String>, String> {
+    let mut dialog = OpenDialog::files()
+        .multiple(false)
+        .filter(FileFilter::new("Mend 备份压缩包", ["zip"]));
+    if !button_label.trim().is_empty() {
+        dialog = dialog.button_label(button_label);
+    }
+    if !title.trim().is_empty() {
+        dialog = dialog.title(title);
+    }
+    if let Some(dir) = start_dir.filter(|dir| Path::new(dir).is_dir()) {
+        dialog = dialog.directory(dir);
+    }
+    match pick_paths(dialog).await {
+        Ok(Some(paths)) => Ok(paths
+            .into_iter()
+            .next()
+            .map(|path| path.display().to_string())),
+        Ok(None) => Ok(None),
+        Err(err) => Err(coded("vault", format!("打开文件选择窗口失败: {err}"))),
+    }
+}
+
+/// 在系统文件管理器里定位上次备份的压缩包（选中文件）；所在目录不存在则报错。
+pub async fn reveal_backup() -> Result<(), String> {
+    let path = {
+        let backend = backend()?;
+        read_last_backup(&backend.data_dir)
+    };
+    let path = path.ok_or_else(|| coded("vault", "还没有备份记录，请先创建一次备份"))?;
+    if path.exists() && spawn_revealer(&path).is_ok() {
+        return Ok(());
+    }
+    if path.exists() && reveal_path(path.clone()).await.is_ok() {
+        return Ok(());
+    }
+    let dir = path
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .ok_or_else(|| coded("vault", "备份位置不合法"))?;
+    if !dir.is_dir() {
+        return Err(coded(
+            "vault",
+            format!("备份所在目录不存在: {}", dir.display()),
+        ));
+    }
+    if spawn_opener(dir).is_ok() {
+        return Ok(());
+    }
+    open_path(dir)
+        .await
+        .map_err(|err| coded("vault", format!("打开备份所在目录失败: {err}")))
+}
+
+/// 把当前库与偏好写成加密压缩包。
+///
+/// 主密码必须重新输入：KEK 只在解锁瞬间派生过一次，会话里只留 DEK；而且用它
+/// 解包 DEK 成功也顺带验证了「密码确实属于当前库」，避免拿错密码备份出一堆
+/// 自己解不开的文件。
+fn create_backup_sync(path: String, password: String) -> Result<BackupInfo, String> {
+    let target = native_path(&PathBuf::from(path.trim()));
+    if target.as_os_str().is_empty() {
+        return Err(coded("vault", "未指定备份位置"));
+    }
+    let parent = target
+        .parent()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .ok_or_else(|| coded("vault", format!("备份路径不合法: {}", target.display())))?
+        .to_path_buf();
+    if !parent.is_dir() {
+        return Err(coded(
+            "vault",
+            format!("备份目录不存在: {}", parent.display()),
+        ));
+    }
+    probe_writable(&parent, None).map_err(|err| rewrap_probe_error(err, "备份目录"))?;
+
+    let (challenge, data_dir, db_path, salt, kdf) = {
+        let mut backend = backend()?;
+        ensure_unlocked(&mut backend)?;
+        let conn = require_conn(&backend)?;
+        let challenge = vault::challenge(conn).map_err(domain)?;
+        let salt = challenge.salt();
+        let kdf = challenge.kdf();
+        (
+            challenge,
+            backend.data_dir.clone(),
+            backend.db_path.display().to_string(),
+            salt,
+            kdf,
+        )
+    };
+
+    // Argon2 + XChaCha20 解包，同时校验主密码确实属于当前库。
+    let (kek, _keys) = challenge.solve_with_kek(&password).map_err(domain)?;
+
+    // VACUUM INTO 生成一致快照；SQLite 自己写目标文件，不影响当前连接。
+    let tmp_dir = data_dir.join(format!("backup-tmp-{}", Uuid::new_v4().simple()));
+    fs::create_dir_all(&tmp_dir).map_err(|err| {
+        coded(
+            "vault",
+            format!("创建临时备份目录失败 ({err}): {}", tmp_dir.display()),
+        )
+    })?;
+    let snapshot = tmp_dir.join("snapshot.db");
+    {
+        let backend = backend()?;
+        let conn = require_conn(&backend)?;
+        db::snapshot_into(conn, &snapshot).map_err(domain)?;
+    }
+    let db_bytes = fs::read(&snapshot)
+        .map_err(|err| coded("vault", format!("读取数据库快照失败: {err}")))?;
+    let vault_blob = backup::export(&db_bytes, &*kek, &salt, kdf).map_err(domain)?;
+
+    // 配置 = 解锁前就要用的偏好 + 库指针信息（原路径仅供换机时参考）。
+    let config = serde_json::json!({
+        "v": BACKUP_FORMAT,
+        "preferences": load_preferences_sync()?,
+        "dbPath": db_path,
+        "dbFileName": Path::new(&db_path)
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        "salt": B64.encode(salt),
+    });
+    let config_blob = backup::export(config.to_string().as_bytes(), &*kek, &salt, kdf)
+        .map_err(domain)?;
+    let manifest = serde_json::json!({
+        "v": BACKUP_FORMAT,
+        "app": "com.mend.app",
+        "createdAt": SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis() as i64)
+            .unwrap_or(0),
+    })
+    .to_string();
+
+    // 先写同目录临时文件再改名，避免中途失败留下半个压缩包。
+    let temp_name = format!(
+        ".{}.tmp-{}",
+        target.file_name().unwrap_or_default().to_string_lossy(),
+        Uuid::new_v4().simple()
+    );
+    let temp_zip = parent.join(temp_name);
+    {
+        let file = fs::File::create(&temp_zip).map_err(|err| {
+            coded(
+                "vault",
+                format!("创建备份文件失败 ({err}): {}", temp_zip.display()),
+            )
+        })?;
+        let mut zip = ZipWriter::new(file);
+        let mut entry = |name: &str, bytes: &[u8]| -> Result<(), String> {
+            let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+            zip.start_file(name, options)
+                .map_err(|err| coded("vault", format!("写入备份项 {name} 失败: {err}")))?;
+            zip.write_all(bytes)
+                .map_err(|err| coded("vault", format!("写入备份项 {name} 失败: {err}")))
+        };
+        entry(BACKUP_MANIFEST_FILE, manifest.as_bytes())?;
+        entry(BACKUP_VAULT_FILE, &vault_blob)?;
+        entry(BACKUP_CONFIG_FILE, &config_blob)?;
+        zip.finish()
+            .map_err(|err| coded("vault", format!("完成备份压缩包失败: {err}")))?;
+    }
+    if target.exists() {
+        fs::remove_file(&target).map_err(|err| {
+            coded(
+                "vault",
+                format!("覆盖旧备份失败 ({err}): {}", target.display()),
+            )
+        })?;
+    }
+    fs::rename(&temp_zip, &target).map_err(|err| {
+        coded(
+            "vault",
+            format!("保存备份文件失败 ({err}): {}", target.display()),
+        )
+    })?;
+    write_last_backup(&data_dir, &target)?;
+    let size = fs::metadata(&target).map(|meta| meta.len()).unwrap_or(0);
+    let _ = fs::remove_dir_all(&tmp_dir);
+    Ok(BackupInfo {
+        path: target.display().to_string(),
+        size,
+    })
+}
+
+/// 恢复备份：整库替换或切换，随后回到未解锁状态让用户用备份的主密码解锁。
+fn restore_backup_sync(path: String, password: String) -> Result<RestoreInfo, String> {
+    let source = native_path(&PathBuf::from(path.trim()));
+    if !source.is_file() {
+        return Err(coded(
+            "vault",
+            format!("备份文件不存在: {}", source.display()),
+        ));
+    }
+    let archive_bytes = fs::read(&source)
+        .map_err(|err| coded("vault", format!("读取备份失败: {err}")))?;
+
+    let (manifest, vault_blob, config_blob) = {
+        let mut archive = ZipArchive::new(Cursor::new(&archive_bytes))
+            .map_err(|err| coded("vault", format!("备份压缩包无法打开: {err}")))?;
+        let mut read_entry = |name: &str| -> Result<Vec<u8>, String> {
+            let mut file = archive
+                .by_name(name)
+                .map_err(|_| coded("vault", format!("备份缺少 {name}，可能不是 Mend 备份")))?;
+            let mut buffer = Vec::new();
+            file.read_to_end(&mut buffer)
+                .map_err(|err| coded("vault", format!("读取备份项 {name} 失败: {err}")))?;
+            Ok(buffer)
+        };
+        (
+            read_entry(BACKUP_MANIFEST_FILE)?,
+            read_entry(BACKUP_VAULT_FILE)?,
+            read_entry(BACKUP_CONFIG_FILE)?,
+        )
+    };
+    let manifest: serde_json::Value = serde_json::from_slice(&manifest)
+        .map_err(|_| coded("vault", "备份清单已损坏"))?;
+    if manifest.get("v").and_then(|value| value.as_u64()) != Some(BACKUP_FORMAT as u64)
+        || manifest.get("app").and_then(|value| value.as_str()) != Some("com.mend.app")
+    {
+        return Err(coded("vault", "备份格式不兼容，无法恢复"));
+    }
+
+    // 错密码/篡改在这里被 AEAD 拒绝。
+    let db_bytes = backup::import(&vault_blob, &password).map_err(domain)?;
+    let config_bytes = backup::import(&config_blob, &password).map_err(domain)?;
+    if !db_bytes.starts_with(SQLITE_MAGIC) {
+        return Err(coded("vault_not_db", "备份里的数据库无效"));
+    }
+    let config: serde_json::Value = serde_json::from_slice(&config_bytes)
+        .map_err(|_| coded("vault", "备份里的配置已损坏"))?;
+    let preferences_text = config
+        .get("preferences")
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .to_string();
+    let original_name = config
+        .get("dbFileName")
+        .and_then(|value| value.as_str())
+        .filter(|name| !name.trim().is_empty())
+        .unwrap_or("mend-vault.menddb");
+
+    let (data_dir, current_salt) = {
+        let backend = backend()?;
+        if backend.data_dir.as_os_str().is_empty() {
+            return Err(coded("vault", "数据目录尚未就绪，请重启应用"));
+        }
+        let salt = match backend.conn.as_ref() {
+            Some(conn) if db::is_initialized(conn).unwrap_or(false) => {
+                vault::challenge(conn).ok().map(|challenge| challenge.salt())
+            }
+            _ => None,
+        };
+        (backend.data_dir.clone(), salt)
+    };
+
+    // 先在临时副本上校验库结构并读 salt：任何一步失败都不碰现库。
+    let tmp_dir = data_dir.join(format!("restore-tmp-{}", Uuid::new_v4().simple()));
+    fs::create_dir_all(&tmp_dir).map_err(|err| {
+        coded(
+            "vault",
+            format!("创建临时恢复目录失败 ({err}): {}", tmp_dir.display()),
+        )
+    })?;
+    let temp_db = tmp_dir.join("incoming.db");
+    fs::write(&temp_db, &db_bytes)
+        .map_err(|err| coded("vault", format!("写入临时数据库失败: {err}")))?;
+    let incoming_salt = {
+        let conn = db::open_and_migrate(&temp_db).map_err(domain)?;
+        if !db::is_initialized(&conn).map_err(domain)? {
+            return Err(coded("vault", "备份里的数据库尚未初始化"));
+        }
+        vault::challenge(&conn).map_err(domain)?.salt()
+    };
+    // 迁移可能改写了库，用迁移后的字节安装，避免恢复完又要迁一次。
+    let install_bytes = fs::read(&temp_db)
+        .map_err(|err| coded("vault", format!("读取临时数据库失败: {err}")))?;
+    let switched = current_salt.map(|salt| salt != incoming_salt).unwrap_or(true);
+
+    let target = if switched {
+        // 异库切换：落到数据目录里的独立文件，避免覆盖同路径上现有的库。
+        let safe_name: String = original_name
+            .chars()
+            .map(|ch| {
+                if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' || ch == '.' {
+                    ch
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let prefix = format!("restored-{}-", &B64.encode(incoming_salt)[..8]);
+        let mut candidate = data_dir.join(format!("{prefix}{safe_name}"));
+        let mut serial = 2;
+        while candidate.exists() {
+            candidate = data_dir.join(format!("{prefix}{}-{safe_name}", serial));
+            serial += 1;
+        }
+        candidate
+    } else {
+        let backend = backend()?;
+        if backend.db_path.as_os_str().is_empty() {
+            return Err(coded("vault", "当前库文件路径尚未就绪"));
+        }
+        backend.db_path.clone()
+    };
+
+    // 关连接、清会话密钥后再换文件；原文件改名为 .bak-<时间戳> 留底。
+    {
+        let mut backend = backend()?;
+        backend.conn = None;
+        backend.session = None;
+    }
+    let keep = if target.exists() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_millis())
+            .unwrap_or(0);
+        let backup = PathBuf::from(format!("{}.bak-{stamp}", target.display()));
+        fs::rename(&target, &backup)
+            .map_err(|err| coded("vault", format!("保留原数据库失败: {err}")))?;
+        Some(backup)
+    } else {
+        None
+    };
+    let temp_target = target.with_extension(format!(
+        "new-{}",
+        Uuid::new_v4().simple()
+    ));
+    let install = (|| -> Result<(), String> {
+        fs::write(&temp_target, &install_bytes)
+            .map_err(|err| coded("vault", format!("写入恢复的数据库失败: {err}")))?;
+        if target.exists() {
+            fs::remove_file(&target)
+                .map_err(|err| coded("vault", format!("替换数据库失败: {err}")))?;
+        }
+        fs::rename(&temp_target, &target)
+            .map_err(|err| coded("vault", format!("替换数据库失败: {err}")))?;
+        if switched {
+            write_located_vault(&data_dir, &target)?;
+        }
+        if !preferences_text.trim().is_empty() {
+            write_private_file(&data_dir.join(PREFERENCES_FILE), preferences_text.as_bytes())?;
+        }
+        let mut backend = backend()?;
+        backend.db_path = target.clone();
+        ensure_conn(&mut backend)
+    })();
+    if let Err(err) = install {
+        let _ = fs::remove_file(&temp_target);
+        if let Some(backup) = keep.as_deref() {
+            let _ = fs::remove_file(&target);
+            let _ = fs::rename(backup, &target);
+        }
+        return Err(err);
+    }
+    let _ = fs::remove_dir_all(&tmp_dir);
+    Ok(RestoreInfo {
+        db_path: target.display().to_string(),
+        switched,
+    })
+}
+
+/// Argon2 派生、整库读写与 zip 打包阻塞线程池执行，UI 线程保持可绘制。
+pub async fn create_backup(path: String, password: String) -> Result<BackupInfo, String> {
+    blocking(move || create_backup_sync(path, password))
+        .await
+        .map_err(join_error)?
+}
+
+/// 恢复同样整段放到阻塞线程池：两次 Argon2 + 整库写盘。
+pub async fn restore_backup(path: String, password: String) -> Result<RestoreInfo, String> {
+    blocking(move || restore_backup_sync(path, password))
+        .await
+        .map_err(join_error)?
+}
+
 pub async fn init(data_dir: Option<String>) -> Result<VaultStatus, String> {
     // 系统代理 → 环境变量：必须在任何 fetch（检查更新）之前，见 system_proxy 模块注释。
     crate::system_proxy::apply();
@@ -2215,6 +2683,9 @@ mod tests {
     use super::*;
     use crate::dto::{CategoryInput, EntryInput, GeneratorOptions, ListFilter, PresetInput};
 
+    /// 后端是进程级单例；凡是要改它的用例必须串行。
+    static BACKEND_TEST_LOCK: Mutex<()> = Mutex::new(());
+
     fn input(title: &str, category: Option<String>) -> EntryInput {
         EntryInput {
             category_id: category,
@@ -2326,6 +2797,7 @@ mod tests {
 
     #[test]
     fn adapter_flow_end_to_end() {
+        let _guard = BACKEND_TEST_LOCK.lock().unwrap_or_else(|err| err.into_inner());
         let dir = std::env::temp_dir().join(format!("mend-native-test-{}", Uuid::new_v4()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
@@ -2543,5 +3015,79 @@ mod tests {
         disable_device_unlock_sync().unwrap();
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 备份压缩包必须整库加密（明文标题/网址不能出现在 zip 里），恢复要能
+    /// 同库替换、异库切换，并且恢复后回到锁定态。
+    #[test]
+    fn backup_archive_roundtrip() {
+        let _guard = BACKEND_TEST_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+        let dir = std::env::temp_dir().join(format!("mend-backup-test-{}", Uuid::new_v4()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let password = "backup-password-1234";
+
+        init_sync(Some(dir.display().to_string())).unwrap();
+        setup_sync(password.into()).unwrap();
+        let entry = create_entry_sync(input("Archive me", None)).unwrap();
+        save_preferences_sync(r#"{"theme":"dark"}"#.into()).unwrap();
+
+        let archive = dir.join("Mend-backup.zip");
+        let info = create_backup_sync(archive.display().to_string(), password.into()).unwrap();
+        assert_eq!(info.path, archive.display().to_string());
+        assert!(info.size > 0);
+        assert_eq!(last_backup_path(), archive.display().to_string());
+        let raw = fs::read(&archive).unwrap();
+        assert!(
+            !raw.windows("Archive me".len())
+                .any(|window| window == b"Archive me"),
+            "压缩包里不得出现条目标题明文"
+        );
+        assert!(
+            !raw.windows(b"https://example.com".len())
+                .any(|window| window == b"https://example.com"),
+            "压缩包里不得出现网址明文"
+        );
+
+        // 错密码不得动现库。
+        assert!(
+            restore_backup_sync(archive.display().to_string(), "wrong-password".into()).is_err()
+        );
+        let all = ListFilter {
+            bucket: "all".into(),
+            category_id: None,
+            keyword: None,
+        };
+        assert_eq!(list_entries_sync(all.clone()).unwrap().len(), 1);
+
+        // 改一条数据，再恢复 → 同一座库原地替换。
+        update_entry_sync(entry.id.clone(), input("Changed after backup", None)).unwrap();
+        let restored = restore_backup_sync(archive.display().to_string(), password.into()).unwrap();
+        assert!(!restored.switched, "同一座库应原地替换");
+        assert_eq!(load_preferences_sync().unwrap(), r#"{"theme":"dark"}"#);
+        assert!(!status_sync().unwrap().unlocked, "恢复后应回到锁定态");
+        unlock_sync(password.into()).unwrap();
+        let list = list_entries_sync(all.clone()).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].title, "Archive me");
+        assert_eq!(get_entry_sync(entry.id.clone()).unwrap().title, "Archive me");
+
+        // 换到另一座库再恢复 → 切换成备份里的库。
+        let other = std::env::temp_dir().join(format!("mend-backup-other-{}", Uuid::new_v4()));
+        let _ = fs::remove_dir_all(&other);
+        fs::create_dir_all(&other).unwrap();
+        init_sync(Some(other.display().to_string())).unwrap();
+        setup_sync("other-password-1234".into()).unwrap();
+        let switched = restore_backup_sync(archive.display().to_string(), password.into()).unwrap();
+        assert!(switched.switched, "另一座库应切换而不是替换");
+        assert!(
+            Path::new(&switched.db_path).starts_with(&other),
+            "切换后的库应落在当前数据目录"
+        );
+        unlock_sync(password.into()).unwrap();
+        assert_eq!(list_entries_sync(all).unwrap()[0].title, "Archive me");
+
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_dir_all(&other);
     }
 }

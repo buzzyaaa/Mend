@@ -7,7 +7,7 @@
 Mend 已从 **Tauri 2 + Vue 3 + WebView** 重构为 **Native Shell（nsh 0.7.2）**：
 
 - UI 全部是 **TSX 原生视图**（`View` / `Text` / `Scroll` / `List` / `Input` / `Dialog` / `TextView` 等），不再有 WebView、HTML、CSS 页面或前端打包器。
-- 数据与加密仍在 **Rust**：SQLite、Argon2id、XChaCha20-Poly1305、密码生成器沿用原来的 `mend-core`（其 `.mendbak` 备份容器保留但暂无 UI 入口）。
+- 数据与加密仍在 **Rust**：SQLite、Argon2id、XChaCha20-Poly1305、密码生成器沿用原来的 `mend-core`（其 `.mendbak` 容器现在用于「数据备份」卡片里的整库加密快照）。
 - 两者通过 nsh 的 **混合应用**机制连接：`nsh.json` 的 `"rust": "native"`，TSX 从 `mend/native` 导入 `Vault` 模块。
 - 仅有一份响应式 UI 代码，桌面与手机共用；布局按窗口宽度 / `platform.idiom` 自适应。
 
@@ -59,7 +59,7 @@ SQLite 单文件（应用层字段加密）
 - 应用 id 保持 `com.mend.app`（更新签名证书按 id 签发，不能随意改名）。
 - `nsh.json` 的 `dataDir` 把桌面版数据目录改为 `%USERPROFILE%\AppData\Roaming\mend`（Windows 即 `%APPDATA%\mend`）／`~/AppData/Roaming/mend`（macOS、Linux）；`process.dataDir` / `nsh_core::element::data_dir()` 与 `${dataDir}` 都跟着它走。
 - 数据库仍为 `mend.db`。旧目录（`%APPDATA%\com.mend.app` 等平台应用数据目录下的同名文件夹）里的库及偏好、设备密钥、图标包在首次启动时由原生层递归复制进新目录（不覆盖新目录已有文件），无需迁移向导；`MEND_DATA_DIR` 显式指定的隔离库不参与迁移。
-- 旧 `.mendbak` 备份不再有 UI 入口；库文件格式（schema v4）未变，旧数据直接可用。
+- 旧 `.mendbak` 格式未变，现在作为「数据备份」压缩包的内部加密片段使用；库文件格式（schema v4）未变，旧数据直接可用。
 - 手机端由宿主提供 `process.dataDir`；若平台不提供目录，`Vault.init` 返回明确错误而不是静默新建库。
 - **数据目录优先级**（`resolve_data_dir`）：`MEND_DATA_DIR`（历史别名 `MEND_DEV_DATA_DIR`）> 宿主的 `process.dataDir` > `data_dir()`。环境变量是**硬覆盖**，一旦设置就只认它，不再走兜底候选（见 §4.2），避免"指定了隔离库却静默落到别处"。
 - **开发隔离（`npm run dev`）**：开发宿主的 `process.dataDir` 仍按应用 id 落在 `%APPDATA%\com.mend.app`，而正式包用 `dataDir` 指向 `%APPDATA%\mend`；两边不同，开发隔离分三层，缺一层就会漏：
@@ -80,7 +80,7 @@ SQLite 单文件（应用层字段加密）
 - **不做自动迁移**：切到别的文件不会搬数据，也不会删除原库。用户随时切回来即可。
 - **UI**：设置 → 数据库文件（当前路径 + 在文件夹中显示/打开/新建/恢复默认），解锁页底部同款入口（解锁前也要能换库）。切换后前端重新走一遍 `boot()`（等价刷新页面），并关闭所有弹窗——弹窗是独立原生窗口层，不会随主界面重建消失。
 - **免密码解锁与库绑定**：密钥文件按库区分（`device-unlock-<库路径哈希>.key`，存在数据目录而不是库文件旁边，拷走库不会顺手带走自动解锁），里面记着库的 `salt`；换库后 salt 不匹配会自动作废该文件，退回输主密码。
-- **备份 = 拷贝库文件**：不做加密快照导出/恢复（对应的 UI 已移除）。库文件本身就是完整、受主密码保护的数据，用户把它拷到 U 盘/同步盘即可；恢复就是把别的文件切回来。`native.reveal_vault_file` 在系统文件管理器里**选中当前库文件**（Windows `explorer /select,`），让"拷走它"这一步不用自己找。`mend-core` 的 `backup` 模块（`.mendbak` 容器）仍然保留并有测试，只是暂时没有 UI 入口。
+- **两条备份路径**：①「数据库」卡片的 `native.reveal_vault_file` 在系统文件管理器里**选中当前库文件**（Windows `explorer /select,`），用户自己拷走即可（库文件不是整库加密，标题/网址/分类是明文，见 §4）；②设置页独立的「数据备份」卡片：选位置 → 用 `VACUUM INTO` 生成一致快照 → 复用 `mend-core` 的 `.mendbak` 容器把整库字节和配置分别用主密码派生的 KEK 加密 → 打包成普通 zip。`manifest.json` 只有格式号与生成时间，压缩包内没有任何可直接读取的业务数据。恢复时按库内 salt 判定：同库原地替换（旧文件改名 `.bak-<时间戳>` 留底），异库则写入数据目录里的独立文件并切换指针；结束后应用回到锁定态，用备份的主密码解锁。免主密码解锁的明文密钥**不进压缩包**。上次备份路径记在数据目录的 `backup-location.json`，「打开备份」在系统文件管理器里定位该压缩包。相关 API：`pickBackupSavePath` / `createBackup` / `revealBackup` / `pickBackupFile` / `restoreBackup` / `lastBackupPath`。
 
 ### 4.2 受限权限（Low 完整性）下的库文件位置
 
@@ -171,7 +171,7 @@ nsh 没有开机自启 API，由 `native/src/autostart.rs` 自己实现，只写
 | Material 分类图标 | with icons Soft 3D（1000 枚，可搜索/分页）+ 颜色点 | 旧 Material 图标名保留在 DB，仅显示时映射为 emoji；新图标存 `soft3d:<name>` |
 | 条目图标只用分类 emoji | 三级回退：库里缓存的真实 favicon → 彩色品牌图标 → 分类图标 | 内置 30 个常用品牌 glyph（`assets/site-icons-logos-core.json`，SVG Logos CC0 + 旧内置品牌），完整 2352 个由用户在设置里下载（`icon-packs/site-icons-logos.json.br`）后自动扩展+ 联网抓回的站点图标（schema v5 `site_icons`，见 §5.1）；分类色做底色 |
 | localStorage 偏好 | 数据目录下的 `preferences.json`（`loadPreferences`/`savePreferences`） | 解锁前也能应用语言/主题；**不再用 nsh `Storage`**——它会往 `%APPDATA%` 写 `storage.json`，进程权限不足时报「拒绝访问」 |
-| 加密快照导出/恢复（`.mendbak`） | 移除：库文件本身就是完整数据，提供「在文件夹中显示」让人直接拷走 | 少一套「导出→选目录→再导入」的仪式；受限权限下也不再需要解释「为什么导不进桌面」（§4.2） |
+| 加密快照导出/恢复（`.mendbak`） | 恢复，并接入设置页「数据备份」卡片：整库+配置加密后打成 zip，支持同库替换/异库切换 | 库文件本身并非整库加密；传网盘/U 盘冷备时需要一份连标题、网址、分类也加密的归档 |
 | Tauri updater | 暂不启用 | 需要新的 nsh 签名清单与发布密钥；UI 保留版本信息 |
 | 弱密码/重复密码标记 | 暂未恢复 | 需要额外的原生安全报告接口；核心加密逻辑未受影响 |
 

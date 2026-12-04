@@ -17,7 +17,7 @@
 
 - 旧 Tauri 2 + Vue 3 代码已移除；`src/`、`src-tauri/`、Vite/Tailwind 配置不再存在。
 - 数据兼容：应用 id 仍为 `com.mend.app`（更新签名绑定，不能改），但 `nsh.json` 的 `dataDir` 把数据目录改名为 `mend`（Windows `%APPDATA%\mend`）；库文件 `mend.db`、schema v6、Argon2 参数、XChaCha20 AAD 全部保持，旧目录的库首次启动时自动复制进新目录（`.mendbak` 容器仍在 core 里，但 UI 已不再提供导出/恢复）。
-- 已保留：建库/解锁/锁定/改主密码、条目 CRUD、分类 CRUD（名称/颜色/emoji 图标）、搜索、排序、收藏、归档、回收站、预设值（左侧导航独立页面 + 表单字段旁快速新增）、强密码生成器、Markdown 备注、复制、打开网址、自动锁定、深浅色主题、中英文、**数据库文件自选**（打开/新建/恢复默认 + 在文件夹中显示；库文件自带主密码，拷走即备份，不做加密快照导出）。标签功能已移除：UI、状态、native DTO/API/service、i18n 与测试均已删除；旧库 `entries.tags` / `tag_defs` 仅为兼容历史库保留，不再对外暴露。
+- 已保留：建库/解锁/锁定/改主密码、条目 CRUD、分类 CRUD（名称/颜色/emoji 图标）、搜索、排序、收藏、归档、回收站、预设值（左侧导航独立页面 + 表单字段旁快速新增）、强密码生成器、Markdown 备注、复制、打开网址、自动锁定、深浅色主题、中英文、**数据库文件自选**（打开/新建/恢复默认 + 在文件夹中显示）、**数据备份**（设置页独立卡片：整库快照+配置用主密码加密打成 zip，选位置保存；打开上次备份位置；恢复时同库替换/异库切换）。标签功能已移除：UI、状态、native DTO/API/service、i18n 与测试均已删除；旧库 `entries.tags` / `tag_defs` 仅为兼容历史库保留，不再对外暴露。
 - 主要 UI 结构：桌面最左导航（密码列表 / 预设值）+ 分类侧栏 + 列表/卡片 + 行内操作（无详情面板/弹窗）；手机单栏（列表/卡片 + 分类 Sheet）。系统标题栏；应用内 Header 放搜索/新增/粘贴导入/设置/锁定，预设值入口在左侧导航栏。
 - 测试：`nsh test .`（native cargo test + TSX headless）；`cargo test --manifest-path core\Cargo.toml`；`npm run typecheck`。
 - 发布：`.github/workflows/release.yml` 打 `v*` tag 时构建 Windows/Linux/macOS 包、签名 OTA 包、生成签名 `latest.json` 并发布 GitHub Release，同步到 CNB Release。OTA 受 `scripts/ota-compat-check.mjs` 门禁控制：与上一版有 capabilities / native / 新 NSH 模块 / 宿主版本变更的版次只发整包（清单无 `package` 字段）；客户端另有跳版保护。0.6.17 曾因 capabilities 变更走 OTA 导致旧宿主启动失败，门禁与客户端保护就是为此加的。详见 `docs/10-release-update.md` §7.1。

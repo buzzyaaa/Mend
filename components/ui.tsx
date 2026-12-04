@@ -124,13 +124,18 @@ export function ActionButton(props: {
   onPress?: () => void
   disabled?: boolean
   class?: string
+  /** 覆盖默认左右内边距（默认 px-2.5）；用于按内容自宽的紧凑按钮。 */
+  paddingClass?: string
   accessibilityLabel?: string
   testID?: string
 }) {
   const variant = props.variant ?? 'secondary'
+  const base = props.paddingClass
+    ? BUTTON_CLASS[variant].replace('px-2.5', props.paddingClass)
+    : BUTTON_CLASS[variant]
   return (
     <Button
-      class={`${BUTTON_CLASS[variant]} ${BUTTON_CURSOR} ${props.class ?? ''}`}
+      class={`${base} ${BUTTON_CURSOR} ${props.class ?? ''}`}
       onPress={
         props.onPress
           ? () => {

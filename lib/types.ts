@@ -4,6 +4,7 @@
  * declarations in `.nsh/types/mend/native.d.ts`.
  */
 export type {
+  BackupInfo,
   Category,
   CategoryInput,
   EntryInput,
@@ -14,6 +15,7 @@ export type {
   ListFilter,
   Preset,
   PresetInput,
+  RestoreInfo,
   VaultStatus,
 } from 'mend/native'
 

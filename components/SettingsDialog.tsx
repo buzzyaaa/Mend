@@ -38,13 +38,18 @@ import {
 } from '../lib/update'
 import {
   authBusy,
+  backupPath,
   changeMasterPassword,
   confirm,
   copyText,
+  createDataBackup,
   deviceUnlockOn,
+  openDataBackup,
   openExternal,
   pickExistingVaultFile,
   pickNewVaultFile,
+  refreshBackupPath,
+  restoreDataBackup,
   setDeviceUnlock,
   settingsSectionRequest,
   showError,
@@ -118,11 +123,13 @@ const THEME_CHOICES: ReadonlyArray<{
 /** 设置页分区表：子导航与内容锚点都由此生成。
  *  以后加分区只需在这里追加一项，并在 Scroll 里放一个带 anchor 的 View。 */
 const SECTIONS = [
+  { key: 'update', titleKey: 'update.title', icon: 'refresh' },
   { key: 'appearance', titleKey: 'settings.appearance', icon: 'palette' },
   { key: 'security', titleKey: 'settings.security', icon: 'shield' },
   { key: 'vault', titleKey: 'vault.sectionTitle', icon: 'database' },
+  { key: 'backup', titleKey: 'backup.sectionTitle', icon: 'archive' },
   { key: 'icons', titleKey: 'iconPack.title', icon: 'grid' },
-  { key: 'update', titleKey: 'update.title', icon: 'refresh' },
+  { key: 'about', titleKey: 'about.title', icon: 'info' },
 ] as const satisfies ReadonlyArray<{ key: SettingsSection; titleKey: string; icon: IconName }>
 type SectionKey = SettingsSection
 
@@ -150,6 +157,10 @@ export function SettingsPage() {
   const confirmPassword = signal('')
   const passwordError = signal('')
   const passwordBusy = signal(false)
+  /** 备份/恢复共用的主密码输入框：压缩包用主密码派生的密钥整库加密。 */
+  const backupPassword = signal('')
+  const backupError = signal('')
+  const backupBusy = signal(false)
 
   const phone = computed(() => platform.idiom === 'phone' || windowSize().width < PHONE_MAX)
   // 快速导航只留在宽桌面：小屏与移动端单页滚动，不再有任何设置内导航。
@@ -159,12 +170,14 @@ export function SettingsPage() {
 
   // 图标包状态是本地文件查询，进入设置时刷新一次即可；下载按钮会自行更新。
   void refreshIconPackStatuses()
+  // 上次备份位置同样只是本地文件查询，进入设置时同步一次。
+  refreshBackupPath()
 
   // 锚点滚动状态：滚动容器 ref + 各分区顶部偏移 + 当前可见分区。
   let scrollRef: ScrollRef | null = null
   const anchors: Partial<Record<SectionKey, ViewRef>> = {}
   const anchorTops = signal<Partial<Record<SectionKey, number>>>({})
-  const activeSection = signal<SectionKey>('appearance')
+  const activeSection = signal<SectionKey>('update')
   // 点击导航触发程序化滚动期间，暂时不让 onScroll 抢走高亮。
   const programmaticScroll = { value: false }
   let scrollTarget: SectionKey | null = null
@@ -339,6 +352,65 @@ export function SettingsPage() {
     }
   }
 
+  /** 备份：压缩包里的整库与配置都以主密码派生的密钥加密。 */
+  async function backupNow() {
+    if (backupBusy()) return
+    if (!backupPassword()) {
+      backupError.set(t('backup.passwordRequired'))
+      return
+    }
+    backupError.set('')
+    const password = backupPassword()
+    backupBusy.set(true)
+    try {
+      await createDataBackup(password)
+      backupPassword.set('')
+    } catch (cause) {
+      showError(cause)
+    } finally {
+      backupBusy.set(false)
+    }
+  }
+
+  /** 「打开备份」定位上次备份的压缩包，让用户自己找到网盘/U 盘里的那份。 */
+  async function openBackup() {
+    try {
+      await openDataBackup()
+    } catch (cause) {
+      showError(cause)
+    }
+  }
+
+  /** 恢复会整库替换（或切换）并清空当前会话，必须显式确认。 */
+  function requestRestore() {
+    if (backupBusy()) return
+    if (!backupPassword()) {
+      backupError.set(t('backup.passwordRequired'))
+      return
+    }
+    const password = backupPassword()
+    // 确认弹窗是独立窗口层，恢复成功后设置页会随锁定一起卸载，先清掉输入框。
+    backupPassword.set('')
+    backupError.set('')
+    confirm.set({
+      title: t('backup.restore'),
+      message: t('backup.restoreConfirm'),
+      confirmLabel: t('backup.restore'),
+      destructive: true,
+      onCancel: () => backupPassword.set(password),
+      onConfirm: async () => {
+        backupBusy.set(true)
+        try {
+          await restoreDataBackup(password)
+        } catch (cause) {
+          showError(cause)
+        } finally {
+          backupBusy.set(false)
+        }
+      },
+    })
+  }
+
   const navRow = (section: (typeof SECTIONS)[number]) => {
     const active = () => activeSection() === section.key
     return (
@@ -401,6 +473,175 @@ export function SettingsPage() {
           contentStyle={phone() ? { width: logicalWidth(windowSize().width) } : undefined}
           onScroll={onScroll}
         >
+          {/* 更新：版本信息 + 检查频率 + 手动检查与结果状态。 */}
+          <View
+            ref={anchorRef('update')}
+            onLayout={(e) => onAnchorLayout('update', e)}
+            class="gap-4"
+          >
+            <SettingsCard>
+              <CardHeader
+                icon="refresh"
+                title={t('update.title')}
+                hint={t('update.hint')}
+                action={
+                  <View class="flex-row items-center gap-2">
+                    {/* 应用标识 + 版本：无边框无底色，作为卡片头右侧操作区；
+                          Badge 紧随 Mend 名称，版本与构建合并成一行。
+                          OTA 代码包运行时「外壳」与「代码」是两个版本（标题栏
+                          显示的是外壳），分两行如实展示，避免看起来自相矛盾。 */}
+                    <View class="flex-row flex-wrap items-center gap-3">
+                      <View class="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary">
+                        <Icon name="shield" size={20} color={token('primary-foreground')} />
+                      </View>
+                      <View class="gap-0.5">
+                        <View class="flex-row items-center gap-2">
+                          <Text class="text-sm font-semibold text-foreground">
+                            {appInfo().name ?? 'Mend'}
+                          </Text>
+                          <Badge label={t('settings.clientKind')} />
+                        </View>
+                        <If when={runningPackage()}>
+                          {(running) => (
+                            <Text class="text-xs text-muted-foreground">
+                              {t('update.shellLine', {
+                                version: shellInfo().version ?? appInfo().version ?? '',
+                                build: shellInfo().build ?? appInfo().build ?? 0,
+                              })}
+                              {' · '}
+                              {t('update.packageLine', {
+                                version: running().version,
+                                build: running().build,
+                              })}
+                            </Text>
+                          )}
+                        </If>
+                        <If when={!runningPackage()}>
+                          <Text class="text-xs text-muted-foreground">
+                            {t('update.shellInfo', {
+                              version: appInfo().version ?? '',
+                              build: appInfo().build ?? 0,
+                            })}
+                          </Text>
+                        </If>
+                        {/* 外壳落后于代码包：OTA 只换了代码，原生层还是旧的。
+                              「检查更新」时优先推整包而不是 OTA 包，否则外壳永远追不上，
+                              依赖新原生方法的功能（开机自启）会一直不可用。 */}
+                        <If
+                          when={isShellOutdated(
+                            runningPackage()?.build,
+                            shellInfo().build ?? appInfo().build,
+                          )}
+                        >
+                          <Text class="text-[11px] text-amber-600 dark:text-amber-400">
+                            {t('update.shellOutdated')}
+                          </Text>
+                        </If>
+                      </View>
+                    </View>
+                  </View>
+                }
+              />
+
+              {/* 卡片头与频率控制区之间的浅灰分割线。 */}
+              <View class="h-px w-full bg-border" />
+
+              {/* 频率选择居左；窄屏按钮排在下方，桌面按钮放右侧并与选择框垂直居中。 */}
+              <View class={phone() ? 'gap-2' : 'flex-row items-start gap-4'}>
+                <View class="min-w-0 flex-1 gap-1">
+                  <Field label={t('update.checkInterval')} class={controlClass()}>
+                    <SelectField
+                      items={UPDATE_INTERVAL_OPTIONS.map((days) => ({
+                        value: String(days),
+                        title:
+                          days === 0
+                            ? t('update.intervalEveryLaunch')
+                            : days === 7
+                              ? t('update.intervalWeek')
+                              : days === 30
+                                ? t('update.intervalMonth')
+                                : t('update.intervalYear'),
+                      }))}
+                      value={String(preferences().updateCheckIntervalDays)}
+                      onChange={(value) => {
+                        if (value !== null) setUpdateCheckIntervalDays(Number(value))
+                      }}
+                      class="w-full"
+                    />
+                  </Field>
+                  {/* 提示文案跟随卡片宽度，不挤在 240px 控件里换行。 */}
+                  <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+                    {t('update.checkIntervalHint')}
+                  </Text>
+                </View>
+                <View class={phone() ? '' : 'pt-[20px]'}>
+                  <ActionButton
+                    label={updateBusy() ? t('common.loading') : t('update.checkNow')}
+                    icon="refresh"
+                    paddingClass="px-[15px]"
+                    testID="settings-check-update"
+                    disabled={updateBusy()}
+                    onPress={() => void checkForUpdates()}
+                  />
+                </View>
+              </View>
+
+              <If when={updateUpToDate() && !updateBusy()}>
+                <View class="flex-row items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2.5">
+                  <Icon name="check" size={14} color={token('success')} />
+                  <Text class="text-xs font-medium text-success">{t('update.upToDate')}</Text>
+                </View>
+              </If>
+
+              <If when={updatePackage()}>
+                <View class="flex-row items-center gap-3 rounded-lg border border-success/30 bg-success/10 p-3">
+                  <Icon name="download" size={15} color={token('success')} />
+                  <View class="flex-1 gap-0.5">
+                    <Text class="text-xs font-medium text-success">{t('update.packageFound')}</Text>
+                    <Text class="text-[11px] text-muted-foreground">
+                      {t('update.packageVersion', {
+                        version: updatePackage()?.version ?? '',
+                        build: updatePackage()?.build ?? 0,
+                      })}
+                    </Text>
+                  </View>
+                  <ActionButton
+                    label={t('update.updateNow')}
+                    icon="download"
+                    variant="primary"
+                    disabled={updateBusy()}
+                    onPress={() => openUpdatePrompt('package')}
+                  />
+                </View>
+              </If>
+
+              <If when={!updatePackage() && updateApp()}>
+                <View class="flex-row items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                  <Icon name="download" size={15} color={token('foreground')} />
+                  <View class="flex-1 gap-0.5">
+                    <Text class="text-xs font-medium text-foreground">
+                      {isShellOnlyUpdate(updateApp())
+                        ? t('update.promptShellTitle', { version: updateApp()?.version ?? '' })
+                        : t('update.appAvailable', { version: updateApp()?.version ?? '' })}
+                    </Text>
+                    <Text class="text-[11px] text-muted-foreground">{t('update.notesTitle')}</Text>
+                  </View>
+                  <ActionButton
+                    label={t('update.updateNow')}
+                    icon="download"
+                    variant="primary"
+                    disabled={updateBusy() || !updateApp()?.canInstall}
+                    onPress={() => openUpdatePrompt('app')}
+                  />
+                </View>
+              </If>
+
+              <If when={updateError()}>
+                <Text class="text-xs text-destructive">{updateError()}</Text>
+              </If>
+            </SettingsCard>
+          </View>
+
           {/* 外观与行为：标题进卡片，主题/语言纵向排列。 */}
           <View
             ref={anchorRef('appearance')}
@@ -547,25 +788,6 @@ export function SettingsPage() {
                     leading
                   />
                 </If>
-                <Field
-                  label={t('settings.iconsCache')}
-                  hint={t('settings.clearIconsHint')}
-                  icon="database"
-                  class={controlClass()}
-                >
-                  <ActionButton
-                    label={t('settings.clearIcons')}
-                    icon="trash"
-                    onPress={async () => {
-                      try {
-                        const removed = await clearSiteIcons()
-                        toast(t('settings.iconsCleared', { n: removed }))
-                      } catch (error) {
-                        showError(error)
-                      }
-                    }}
-                  />
-                </Field>
               </View>
             </SettingsCard>
           </View>
@@ -784,209 +1006,153 @@ export function SettingsPage() {
             </SettingsCard>
           </View>
 
+          {/* 数据备份：整库快照 + 配置打成加密压缩包，位置由用户自己选。 */}
+          <View
+            ref={anchorRef('backup')}
+            onLayout={(e) => onAnchorLayout('backup', e)}
+            class="gap-4"
+          >
+            <SettingsCard>
+              <CardHeader icon="archive" title={t('backup.sectionTitle')} hint={t('backup.hint')} />
+              <Field
+                label={t('backup.passwordLabel')}
+                hint={t('backup.passwordHint')}
+                class={controlClass()}
+              >
+                <PasswordField
+                  value={backupPassword()}
+                  onChange={backupPassword.set}
+                  placeholder={t('backup.passwordLabel')}
+                  reveal={false}
+                  autoComplete="current-password"
+                  accessibilityLabel={t('backup.passwordLabel')}
+                />
+              </Field>
+              <View class="gap-1.5 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
+                <Text class="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  {t('backup.lastTitle')}
+                </Text>
+                <Text class="text-xs text-foreground" style={{ numberOfLines: 2 }}>
+                  {backupPath() || t('backup.never')}
+                </Text>
+                <Text class="text-[10px] text-muted-foreground">{t('backup.storageHint')}</Text>
+              </View>
+              <View class={phone() ? 'gap-2' : 'flex-row flex-wrap gap-2'}>
+                <ActionButton
+                  label={backupBusy() ? t('common.loading') : t('backup.create')}
+                  icon="download"
+                  variant="primary"
+                  class={phone() ? 'w-full' : ''}
+                  testID="settings-backup-create"
+                  disabled={backupBusy()}
+                  onPress={() => void backupNow()}
+                />
+                <ActionButton
+                  label={t('backup.open')}
+                  icon="folder"
+                  class={phone() ? 'w-full' : ''}
+                  testID="settings-backup-open"
+                  disabled={!backupPath() || backupBusy()}
+                  onPress={() => void openBackup()}
+                />
+                <ActionButton
+                  label={t('backup.restore')}
+                  icon="upload"
+                  class={phone() ? 'w-full' : ''}
+                  testID="settings-backup-restore"
+                  disabled={backupBusy()}
+                  onPress={requestRestore}
+                />
+              </View>
+              <If when={backupError()}>
+                <Text class="text-xs text-destructive">{backupError()}</Text>
+              </If>
+              <WarningBanner text={t('backup.restoreWarning')} />
+            </SettingsCard>
+          </View>
+
           {/* 图标资源：内置 30 枚常用图标，完整包由用户按源下载到数据目录。 */}
           <View ref={anchorRef('icons')} onLayout={(e) => onAnchorLayout('icons', e)} class="gap-4">
             <SettingsCard>
               <CardHeader icon="grid" title={t('iconPack.title')} hint={t('iconPack.hint')} />
-              {ICON_PACKS.map((pack) => {
-                const state = iconPackStatus(pack.id)
-                return (
-                  <View class="gap-2 rounded-lg border border-border bg-muted/40 p-3">
-                    <View class="flex-row flex-wrap items-center justify-between gap-2">
-                      <Text class="text-xs font-medium text-foreground">{t(pack.labelKey)}</Text>
-                      <Text class="text-[11px] text-muted-foreground">
-                        {state.installed
-                          ? t('iconPack.installed', {
-                              n: state.count,
-                              size: (state.size / 1048576).toFixed(1),
-                            })
-                          : t('iconPack.notInstalled')}
-                      </Text>
+
+              {/* 图标缓存：跟图标资源放在一起，提示文案走卡片全宽不换行。 */}
+              <View class="gap-1">
+                <Field label={t('settings.iconsCache')} icon="database" class={controlClass()}>
+                  <ActionButton
+                    label={t('settings.clearIcons')}
+                    icon="trash"
+                    class="self-start"
+                    paddingClass="px-[30px]"
+                    onPress={async () => {
+                      try {
+                        const removed = await clearSiteIcons()
+                        toast(t('settings.iconsCleared', { n: removed }))
+                      } catch (error) {
+                        showError(error)
+                      }
+                    }}
+                  />
+                </Field>
+                <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
+                  {t('settings.clearIconsHint')}
+                </Text>
+              </View>
+
+              <View class={phone() ? 'gap-2' : 'flex-row flex-wrap gap-2'}>
+                {ICON_PACKS.map((pack) => {
+                  const state = iconPackStatus(pack.id)
+                  return (
+                    <View
+                      class={
+                        'gap-2 rounded-lg border border-border bg-muted/40 p-3 ' +
+                        (phone() ? '' : 'min-w-[320px] flex-1')
+                      }
+                    >
+                      <View class="flex-row flex-wrap items-center justify-between gap-2">
+                        <Text class="text-xs font-medium text-foreground">{t(pack.labelKey)}</Text>
+                        <Text class="text-[11px] text-muted-foreground">
+                          {state.installed
+                            ? t('iconPack.installed', {
+                                n: state.count,
+                                size: (state.size / 1048576).toFixed(1),
+                              })
+                            : t('iconPack.notInstalled')}
+                        </Text>
+                      </View>
+                      <View class={phone() ? 'gap-2' : 'flex-row gap-2'}>
+                        {ICON_PACK_SOURCES.map((source) => (
+                          <ActionButton
+                            label={t(pack.downloadKeys[source])}
+                            icon="download"
+                            class={phone() ? 'w-full' : 'flex-1'}
+                            testID={`settings-icon-pack-${pack.id}-${source}`}
+                            disabled={state.busy}
+                            onPress={() => void downloadIconPack(pack.id, source)}
+                          />
+                        ))}
+                      </View>
+                      <If when={state.error}>
+                        <Text class="text-xs text-destructive">{state.error}</Text>
+                      </If>
                     </View>
-                    <View class={phone() ? 'gap-2' : 'flex-row gap-2'}>
-                      {ICON_PACK_SOURCES.map((source) => (
-                        <ActionButton
-                          label={t(pack.downloadKeys[source])}
-                          icon="download"
-                          class={phone() ? 'w-full' : 'flex-1'}
-                          testID={`settings-icon-pack-${pack.id}-${source}`}
-                          disabled={state.busy}
-                          onPress={() => void downloadIconPack(pack.id, source)}
-                        />
-                      ))}
-                    </View>
-                    <If when={state.error}>
-                      <Text class="text-xs text-destructive">{state.error}</Text>
-                    </If>
-                  </View>
-                )
-              })}
+                  )
+                })}
+              </View>
               <ActionButton
                 label={t('iconPack.openFolder')}
                 icon="folder"
-                class={phone() ? 'w-full' : ''}
+                class="self-start"
+                paddingClass="px-[30px]"
                 testID="settings-icon-pack-open-folder"
                 onPress={() => void revealIconPacks()}
               />
             </SettingsCard>
           </View>
 
-          {/* 更新：版本信息 + 检查频率 + 手动检查与结果状态。 */}
-          <View
-            ref={anchorRef('update')}
-            onLayout={(e) => onAnchorLayout('update', e)}
-            class="gap-4"
-          >
-            <SettingsCard>
-              <CardHeader icon="refresh" title={t('update.title')} hint={t('update.hint')} />
-              {/* 检查频率居左，检查按钮在其正下方，宽度与全页控件统一。 */}
-              <Field
-                label={t('update.checkInterval')}
-                hint={t('update.checkIntervalHint')}
-                class={controlClass()}
-              >
-                <SelectField
-                  items={UPDATE_INTERVAL_OPTIONS.map((days) => ({
-                    value: String(days),
-                    title:
-                      days === 0
-                        ? t('update.intervalEveryLaunch')
-                        : days === 7
-                          ? t('update.intervalWeek')
-                          : days === 30
-                            ? t('update.intervalMonth')
-                            : t('update.intervalYear'),
-                  }))}
-                  value={String(preferences().updateCheckIntervalDays)}
-                  onChange={(value) => {
-                    if (value !== null) setUpdateCheckIntervalDays(Number(value))
-                  }}
-                  class="w-full"
-                />
-              </Field>
-              <ActionButton
-                label={updateBusy() ? t('common.loading') : t('update.checkNow')}
-                icon="refresh"
-                class={controlClass()}
-                testID="settings-check-update"
-                disabled={updateBusy()}
-                onPress={() => void checkForUpdates()}
-              />
-
-              <If when={updateUpToDate() && !updateBusy()}>
-                <View class="flex-row items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2.5">
-                  <Icon name="check" size={14} color={token('success')} />
-                  <Text class="text-xs font-medium text-success">{t('update.upToDate')}</Text>
-                </View>
-              </If>
-
-              <If when={updatePackage()}>
-                <View class="flex-row items-center gap-3 rounded-lg border border-success/30 bg-success/10 p-3">
-                  <Icon name="download" size={15} color={token('success')} />
-                  <View class="flex-1 gap-0.5">
-                    <Text class="text-xs font-medium text-success">{t('update.packageFound')}</Text>
-                    <Text class="text-[11px] text-muted-foreground">
-                      {t('update.packageVersion', {
-                        version: updatePackage()?.version ?? '',
-                        build: updatePackage()?.build ?? 0,
-                      })}
-                    </Text>
-                  </View>
-                  <ActionButton
-                    label={t('update.updateNow')}
-                    icon="download"
-                    variant="primary"
-                    disabled={updateBusy()}
-                    onPress={() => openUpdatePrompt('package')}
-                  />
-                </View>
-              </If>
-
-              <If when={!updatePackage() && updateApp()}>
-                <View class="flex-row items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
-                  <Icon name="download" size={15} color={token('foreground')} />
-                  <View class="flex-1 gap-0.5">
-                    <Text class="text-xs font-medium text-foreground">
-                      {isShellOnlyUpdate(updateApp())
-                        ? t('update.promptShellTitle', { version: updateApp()?.version ?? '' })
-                        : t('update.appAvailable', { version: updateApp()?.version ?? '' })}
-                    </Text>
-                    <Text class="text-[11px] text-muted-foreground">{t('update.notesTitle')}</Text>
-                  </View>
-                  <ActionButton
-                    label={t('update.updateNow')}
-                    icon="download"
-                    variant="primary"
-                    disabled={updateBusy() || !updateApp()?.canInstall}
-                    onPress={() => openUpdatePrompt('app')}
-                  />
-                </View>
-              </If>
-
-              <If when={updateError()}>
-                <Text class="text-xs text-destructive">{updateError()}</Text>
-              </If>
-
-              {/* 控制区（频率/检查/结果）与身份区之间的浅灰分割线。 */}
-              <View class="h-px w-full bg-border" />
-
-              {/* 应用标识 + 版本：无边框无底色，放在检查结果横幅下方；
-                    Badge 紧随 Mend 名称，版本与构建合并成一行。
-                    OTA 代码包运行时「外壳」与「代码」是两个版本（标题栏
-                    显示的是外壳），分两行如实展示，避免看起来自相矛盾。 */}
-              <View class="flex-row flex-wrap items-center gap-3">
-                <View class="h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary">
-                  <Icon name="shield" size={20} color={token('primary-foreground')} />
-                </View>
-                <View class="gap-0.5">
-                  <View class="flex-row items-center gap-2">
-                    <Text class="text-sm font-semibold text-foreground">
-                      {appInfo().name ?? 'Mend'}
-                    </Text>
-                    <Badge label={t('settings.clientKind')} />
-                  </View>
-                  <If when={runningPackage()}>
-                    {(running) => (
-                      <Text class="text-xs text-muted-foreground">
-                        {t('update.shellLine', {
-                          version: shellInfo().version ?? appInfo().version ?? '',
-                          build: shellInfo().build ?? appInfo().build ?? 0,
-                        })}
-                        {' · '}
-                        {t('update.packageLine', {
-                          version: running().version,
-                          build: running().build,
-                        })}
-                      </Text>
-                    )}
-                  </If>
-                  <If when={!runningPackage()}>
-                    <Text class="text-xs text-muted-foreground">
-                      {t('update.shellInfo', {
-                        version: appInfo().version ?? '',
-                        build: appInfo().build ?? 0,
-                      })}
-                    </Text>
-                  </If>
-                  {/* 外壳落后于代码包：OTA 只换了代码，原生层还是旧的。
-                        「检查更新」时优先推整包而不是 OTA 包，否则外壳永远追不上，
-                        依赖新原生方法的功能（开机自启）会一直不可用。 */}
-                  <If
-                    when={isShellOutdated(
-                      runningPackage()?.build,
-                      shellInfo().build ?? appInfo().build,
-                    )}
-                  >
-                    <Text class="text-[11px] text-amber-600 dark:text-amber-400">
-                      {t('update.shellOutdated')}
-                    </Text>
-                  </If>
-                </View>
-              </View>
-            </SettingsCard>
-
-            {/* 关于：源码与镜像入口，整张卡都是跳转区（用户主动打开浏览器，不受离线模式拦截）。
-                免责声明与 README / LICENSE 同源，走 i18n 文案，不放硬编码中英文。 */}
+          {/* 关于：源码与镜像入口，整张卡都是跳转区（用户主动打开浏览器，不受离线模式拦截）。
+              免责声明与 README / LICENSE 同源，走 i18n 文案，不放硬编码中英文。 */}
+          <View ref={anchorRef('about')} onLayout={(e) => onAnchorLayout('about', e)} class="gap-4">
             <SettingsCard>
               <CardHeader icon="info" title={t('about.title')} hint={t('about.hint')} />
               <View class="gap-2.5">

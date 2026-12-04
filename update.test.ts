@@ -1,6 +1,12 @@
 import { expect, test } from 'nsh/test'
 
-import { isPackageSkipTooLarge, isShellOnlyUpdate, isShellOutdated } from './lib/update'
+import {
+  isPackageSkipTooLarge,
+  isShellOnlyUpdate,
+  isShellOutdated,
+  shouldWaitForIdle,
+  STARTUP_IDLE_DELAY_MS,
+} from './lib/update'
 
 // OTA 只换代码包不换外壳。代码包 build 高于外壳 build 时必须判为「外壳落后」，
 // 让检查更新改推整包——否则依赖新原生层的能力（开机自启）会一直不可用。
@@ -46,4 +52,13 @@ test('shell-only update is distinguished from a real app update', () => {
   expect(isShellOnlyUpdate({ ...base, shell: true })).toBe(true)
   expect(isShellOnlyUpdate({ ...base, shell: false })).toBe(false)
   expect(isShellOnlyUpdate(null)).toBe(false)
+})
+
+// 启动不立即查更新：必须连续空闲 3 分钟；只有续接上次未完成的安装才免等。
+test('startup update check waits for a three-minute idle window', () => {
+  expect(STARTUP_IDLE_DELAY_MS).toBe(180_000)
+  expect(shouldWaitForIdle(0, false)).toBe(true)
+  expect(shouldWaitForIdle(179_999, false)).toBe(true)
+  expect(shouldWaitForIdle(180_000, false)).toBe(false)
+  expect(shouldWaitForIdle(0, true)).toBe(false)
 })

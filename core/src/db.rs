@@ -157,6 +157,21 @@ pub fn open_and_migrate(path: &Path) -> MendResult<Connection> {
     Ok(conn)
 }
 
+/// 生成**一致**的单文件快照，供整库备份使用。
+///
+/// 不能直接 `fs::copy` 正在使用的库文件：连接还开着，备份的字节可能落在两次写入之间。
+/// `VACUUM INTO` 由 SQLite 自己在目标路径重写一份完整的库，既避开 WAL（本库本就是
+/// DELETE journal 模式），也不影响当前连接。目标文件必须不存在，因此调用方要先用
+/// 唯一临时文件名。
+pub fn snapshot_into(conn: &Connection, path: &Path) -> MendResult<()> {
+    // 路径作为 SQL 字符串字面量传入：单引号翻倍即可，Windows 反斜杠在 SQLite
+    // 字符串里没有特殊含义。
+    let escaped = path.to_string_lossy().replace('\'', "''");
+    conn.execute(&format!("VACUUM INTO '{escaped}'"), [])
+        .map_err(db_err)?;
+    Ok(())
+}
+
 /// 在**单个事务**内完成建表 → v2 迁移 → v3 迁移 → v4 迁移 → 版本号写入：中途崩溃/掉电不会留下
 /// "列已加、版本未升"的半迁移状态（旧实现三段分开执行，坏库会导致下次启动永久失败）。
 /// 可重入：`CREATE TABLE IF NOT EXISTS` 幂等；各版本迁移前先探测目标列是否已存在，

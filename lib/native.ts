@@ -3,6 +3,7 @@
 import { Vault } from 'mend/native'
 
 import type {
+  BackupInfo,
   Category,
   CategoryInput,
   EntryInput,
@@ -13,6 +14,7 @@ import type {
   ListFilter,
   Preset,
   PresetInput,
+  RestoreInfo,
   VaultStatus,
 } from './types'
 
@@ -241,4 +243,45 @@ export function fetchSiteIcons(limit: number): Promise<IconFetchReport> {
 /** 清空图标缓存，返回删掉的行数。 */
 export function clearSiteIcons(): number {
   return Vault.clearSiteIcons()
+}
+
+// --- 数据备份：压缩包里的库与配置均以主密码派生的密钥加密 -----------------
+
+/** 上次备份的压缩包路径；未备份过时为空串。 */
+export function lastBackupPath(): string {
+  return Vault.lastBackupPath()
+}
+
+/** 系统保存对话框选压缩包位置；取消时 `null`。 */
+export function pickBackupSavePath(
+  title: string,
+  buttonLabel: string,
+  startDir: string | null,
+  fileName: string,
+): Promise<string | null> {
+  return Vault.pickBackupSavePath(title, buttonLabel, startDir, fileName)
+}
+
+/** 系统打开对话框选要恢复的压缩包；取消时 `null`。 */
+export function pickBackupFile(
+  title: string,
+  buttonLabel: string,
+  startDir: string | null,
+): Promise<string | null> {
+  return Vault.pickBackupFile(title, buttonLabel, startDir)
+}
+
+/** 写入加密备份压缩包。 */
+export function createBackup(path: string, password: string): Promise<BackupInfo> {
+  return Vault.createBackup(path, password)
+}
+
+/** 在系统文件管理器里定位上次备份的压缩包。 */
+export function revealBackup(): Promise<void> {
+  return Vault.revealBackup()
+}
+
+/** 恢复压缩包：同库替换 / 异库切换，结束后库处于锁定状态。 */
+export function restoreBackup(path: string, password: string): Promise<RestoreInfo> {
+  return Vault.restoreBackup(path, password)
 }
