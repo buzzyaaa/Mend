@@ -17,7 +17,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use base64::{Engine, engine::general_purpose::STANDARD as B64};
+use base64::{
+    engine::general_purpose::{STANDARD as B64, URL_SAFE as B64_URL},
+    Engine,
+};
 use mend_core::{
     backup,
     crypto::DEK_LEN,
@@ -2310,6 +2313,12 @@ fn create_backup_sync(path: String, password: String) -> Result<BackupInfo, Stri
 }
 
 /// 恢复备份：整库替换或切换，随后回到未解锁状态让用户用备份的主密码解锁。
+/// 异库恢复时新库文件名的 salt 前缀。必须用 URL-safe 字母表：标准 base64 含 `/`，
+/// 前缀一旦撞上斜杠就会把文件名变成两级路径，写盘报 ENOENT（约 12% 概率的偶发恢复失败）。
+fn restored_db_prefix(salt: &[u8]) -> String {
+    format!("restored-{}-", &B64_URL.encode(salt)[..8])
+}
+
 fn restore_backup_sync(path: String, password: String) -> Result<RestoreInfo, String> {
     let source = native_path(&PathBuf::from(path.trim()));
     if !source.is_file() {
@@ -2415,7 +2424,7 @@ fn restore_backup_sync(path: String, password: String) -> Result<RestoreInfo, St
                 }
             })
             .collect();
-        let prefix = format!("restored-{}-", &B64.encode(incoming_salt)[..8]);
+        let prefix = restored_db_prefix(&incoming_salt);
         let mut candidate = data_dir.join(format!("{prefix}{safe_name}"));
         let mut serial = 2;
         while candidate.exists() {
@@ -3172,6 +3181,21 @@ mod tests {
 
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_dir_all(&other);
+    }
+
+    #[test]
+    fn restored_db_filename_is_path_safe() {
+        // 标准 base64 前缀含 '/' 的 salt（CI 上 backup_archive_roundtrip 偶发
+        // ENOENT 的真实样本）：文件名里不能出现路径分隔符，否则恢复写盘失败。
+        let salt: [u8; 16] = [
+            0x55, 0x16, 0x2d, 0xfd, 0x2b, 0xb0, 0xbb, 0x49, 0xa2, 0x92, 0xd0, 0x46, 0xb5, 0x3a,
+            0xe7, 0x58,
+        ];
+        assert!(B64.encode(salt).starts_with("VRYt/Suw"));
+        let prefix = restored_db_prefix(&salt);
+        assert_eq!(prefix, "restored-VRYt_Suw-");
+        assert!(!prefix.contains('/'), "恢复文件名前缀不得含路径分隔符");
+        assert!(!prefix.contains('\\'), "恢复文件名前缀不得含路径分隔符");
     }
 
     #[test]
