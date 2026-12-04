@@ -80,6 +80,8 @@ nsh certify --root keys/root.secret --key keys/release.pub \
 
 版本与构建号：`nsh package` 与 `nsh publish` 使用 tag 版本（去掉前缀 `v`）和 `github.run_number` 作为构建号；同一发布的整包与 OTA 包共用构建号。OTA 包是否进入清单由 compat 门禁决定（§7.1）。
 
+**构建缓存与耗时**：`setup-rust-cache` 把 cargo registry / target 统一缓存到 `CARGO_TARGET_DIR`，并用 `namespace` 区分 CI（dev profile）与 Release（`opt-level=z` + thin LTO）——两者混用会让最近保存的 CI 产物顶掉 Release 产物，导致每个平台第一次 `nsh package` 全量重编（实测 12~15 分钟），第二次打 CNB 变体只需十几秒。Linux 固定 `ubuntu-24.04`（`ubuntu-latest` 已切 26.04，apt 曾卡在装 GTK 依赖近 40 分钟），安装前先用 `pkg-config` 判重，`apt-get update` 带超时重试并加 `--no-install-recommends`。manifest job 末尾运行 `scripts/prune-action-caches.mjs`，每组 namespace/OS/架构只留最近 2 份 cargo 缓存（nsh 工具链留 1 份），避免 10GB 配额被历史缓存占满；清理失败不影响发版。
+
 **外壳版本锁定（`NSH_VERSION`）**：CI 通过 `NSH_VERSION=v0.7.2`（workflow 顶层 env，install.ps1 / install.sh 都读它）安装与本地开发、`.nsh/types`、docs 一致的 nsh。历史坑：nsh 0.7.0 外壳在**打包（非 dev）环境**下 `Tray.set` 不生效——托盘图标从未被添加（Windows `NotifyIconSettings` 注册表无该 exe 记录），dev 模式正常；0.7.1 打包版又出现任务栏图标退回通用图标，0.7.2 修好了 Windows 窗口图标。升级到新外壳版本前，必须先在本地 `nsh package` 产物上回归：托盘出现（含隐藏图标溢出区）、任务栏图标、关闭按钮行为、托盘菜单召回。
 
 **安装器与自动更新是两条独立通道**：zip/清单服务于应用内自动更新；`Mend-<version>-setup.exe` 只是给「想装成正式应用（开始菜单、已安装应用条目）」的用户一个额外下载选项，双击即可原地升级旧安装。安装器未做 Authenticode 签名，Windows SmartScreen 会提示「未知发布者」，属已知限制。

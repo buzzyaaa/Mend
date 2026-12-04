@@ -20,6 +20,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # 发版后清理旧构建缓存；10GB 上限已被历史缓存占满
 
 env:
   APP_VERSION: ${{ inputs.version || github.ref_name }}
@@ -49,8 +50,10 @@ jobs:
         include:
           - target: windows
             runs_on: windows-latest
+          # ubuntu-latest 已切到 26.04，apt 源/依赖解析曾把发布卡在装 GTK 依赖 38 分钟。
+          # 固定 24.04，依赖包名与本地/历史 CI 一致。
           - target: linux
-            runs_on: ubuntu-latest
+            runs_on: ubuntu-24.04
           - target: macos
             runs_on: macos-latest
 
@@ -58,7 +61,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+      # Release 的 Cargo profile（opt-level=z + thin LTO）与 CI 不同，
+      # 必须分开缓存，否则会恢复到 CI 的 dev 产物而全量重编。
       - uses: ./.github/actions/setup-rust-cache
+        with:
+          namespace: release
 
       # NSH 安装走复合 action：缓存命中直接复用，未命中则带重试安装，
       # 避免 GitHub Release CDN 偶发 618 让整个发布流水线失败。
@@ -95,9 +102,22 @@ jobs:
 
       - name: Install Linux build dependencies
         if: matrix.target == 'linux'
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          set -euo pipefail
+          # 依赖已齐（换镜像/自托管 runner）时直接跳过，省掉整段 apt。
+          if pkg-config --exists gtk4 webkitgtk-6.0 gstreamer-1.0; then
+            echo "GTK/WebKit/GStreamer dev packages already present"
+            exit 0
+          fi
+          # apt 源偶发卡住会让整条发布挂几十分钟；带超时重试。
+          for attempt in 1 2 3; do
+            if sudo timeout 180 apt-get update -qq; then break; fi
+            echo "apt-get update failed (attempt $attempt), retrying" >&2
+            [ "$attempt" -eq 3 ] && exit 1
+            sleep 5
+          done
+          sudo apt-get install -y --no-install-recommends \
             libgtk-4-dev clang \
             libwebkitgtk-6.0-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
@@ -581,6 +601,14 @@ jobs:
             dist/release-body.md
             dist/release-body-cnb.md
           if-no-files-found: error
+
+      # 缓存配额 10GB，历史 CI/Release 产物已超上限并互相挤掉；每 Namespace
+      # 每个平台只留最近 2 份（nsh 工具链留 1 份），失败的清理不阻断发版。
+      - name: Prune stale build caches
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/prune-action-caches.mjs
 
       # 只在 tag 推送时发 Release；手动触发不会把产物挂到分支名上。
       - name: Publish GitHub Release

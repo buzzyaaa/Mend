@@ -3,11 +3,20 @@ description: >-
   缓存 cargo registry 与统一 CARGO_TARGET_DIR。nsh 生成的 .nsh/rust 宿主、
   native、core 三套工作区共用同一 target，避免每次构建/发布重新编译同一批依赖。
 
+inputs:
+  namespace:
+    description: 'Cache namespace. Use distinct values for builds with different Cargo profiles (ci / release).'
+    required: false
+    default: ci
+
 runs:
   using: composite
   steps:
+    # namespace 区分 CI（dev profile）与 Release（opt-level=z + thin LTO）。
+    # 两者混用同一组缓存时，最近保存的 CI 产物会盖过 Release 产物，导致
+    # 每次发版第一个包仍要全量重编（实测 12~15 分钟）。
     # key 里带 NSH_VERSION：升级外壳会重新生成 .nsh/rust 工程，旧缓存不可用。
-    # restore-keys 只按 OS/arch 前缀，锁文件小改时还能命中上一次的依赖产物。
+    # restore-keys 只按 namespace/OS/arch 前缀，锁文件小改时还能命中上一次的依赖产物。
     - name: Restore cargo cache
       uses: actions/cache@v4
       with:
@@ -15,9 +24,9 @@ runs:
           ~/.cargo/registry
           ~/.cargo/git
           ${{ runner.temp }}/mend-cargo-target
-        key: mend-cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'native/Cargo.lock', 'nsh.json') }}-${{ env.NSH_VERSION }}
+        key: mend-cargo-${{ inputs.namespace }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('core/Cargo.lock', 'native/Cargo.lock', 'nsh.json') }}-${{ env.NSH_VERSION }}
         restore-keys: |
-          mend-cargo-${{ runner.os }}-${{ runner.arch }}-
+          mend-cargo-${{ inputs.namespace }}-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Export cargo env (Unix)
       if: runner.os != 'Windows'
