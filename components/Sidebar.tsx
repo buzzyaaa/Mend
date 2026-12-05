@@ -16,7 +16,7 @@ import type { Category } from '../lib/types'
 import { CategoryIcon } from './CategoryIcon'
 import { Icon, type IconName } from './Icon'
 import { LiquidGlass } from './LiquidGlass'
-import { ActionButton } from './ui'
+import { SoftButton } from './ui'
 
 const BUCKETS: { id: string; label: string; icon: IconName }[] = [
   { id: 'all', label: 'nav.all', icon: 'folder' },
@@ -107,7 +107,7 @@ function CategoryRow(props: {
     <View
       {...responder.panHandlers}
       class={
-        'group h-9 flex-row items-center gap-2 rounded-lg px-2 ' +
+        'h-9 flex-row items-center gap-2.5 rounded-lg px-2.5 ' +
         (active() ? 'bg-accent ' : 'hover:bg-secondary ') +
         (props.dragging ? 'opacity-70 ring-1 ring-primary ' : '')
       }
@@ -122,9 +122,6 @@ function CategoryRow(props: {
       accessibilityLabel={props.category.name}
       testID={`category-${props.category.id}`}
     >
-      <View class="w-3 items-center justify-center opacity-0 group-hover:opacity-100">
-        <Icon name="menu" size={12} color={token('muted-foreground')} />
-      </View>
       <View
         class="h-6 w-6 items-center justify-center rounded-md"
         style={{
@@ -310,11 +307,10 @@ export function Sidebar(props: { onNavigate?: () => void; compact?: boolean }) {
       </View>
 
       {/* 新建分组 */}
-      <ActionButton
+      <SoftButton
         label={t('nav.newGroup')}
         icon="plus"
-        variant="secondary"
-        class="mt-2 w-full border-dashed"
+        class="mt-2 w-full"
         onPress={() => categoryEditor.set({ id: null })}
       />
     </Scroll>

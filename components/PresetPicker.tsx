@@ -5,6 +5,7 @@ import { t } from 'nsh/i18n'
 import { presets } from '../lib/state'
 
 import { Icon } from './Icon'
+import { SOFT_FIELD_CLASS } from './ui'
 
 /** “从预设添加”触发器：始终显示占位文案，不选中任何预设。
  *  该类型没有任何预设时置灰并禁用，避免点开空白菜单。 */
@@ -15,7 +16,7 @@ export function PresetPicker(props: { type: string; onPick: (value: string) => v
   const trigger = (disabled: boolean) => (
     <Button
       class={
-        'h-8 w-full flex-row items-center justify-between gap-2 rounded-md border border-input bg-background px-2.5 ' +
+        `h-8 w-full flex-row items-center justify-between gap-2 rounded-md ${SOFT_FIELD_CLASS} px-2.5 ` +
         (disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer hover:bg-accent')
       }
       disabled={disabled}

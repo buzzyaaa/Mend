@@ -34,6 +34,8 @@ struct Uniforms {
   blur: f32,
   refraction: f32,
   tintAlpha: f32,
+  alphaMin: f32,
+  alphaMax: f32,
   specular: f32,
   adapt: f32,
   radius: f32,
@@ -106,9 +108,9 @@ fn shade(uv: vec2f) -> vec4f {
   let warm = vec3f(0.11, 0.05, -0.02) * rim * uv.y;
   rgb += (cool + warm) * uniforms.specular;
 
-  // 关键：必须半透明。实心底的胶囊看不见背后的极光，再怎么做高光都像塑料条。
-  // 采样失败时回退到主题底色的半透明版本，照样透出极光、照样有玻璃感。
-  let alpha = mix(0.60, 0.84, coverage);
+  // 面板默认半透明以透出背景；弹窗通过 alphaMin/alphaMax 提高不透明度，
+  // 避免背后的文字直接透出来，同时保留边缘折射与高光的玻璃质感。
+  let alpha = mix(uniforms.alphaMin, uniforms.alphaMax, coverage);
   return vec4f(clamp(rgb, vec3f(0.0), vec3f(1.0)), alpha);
 }
 `
@@ -122,12 +124,17 @@ export interface LiquidGlassProps {
   radius?: number
   /** 胶囊形（上下半圆）：等价于 radius = -1。 */
   capsule?: boolean
-  /** 模糊半径（点），建议 1.5–3。 */
+  /** 模糊半径（点），面板建议 1.5–3，弹窗可用 8–12。 */
   blur?: number
   /** 边缘折射强度（点），建议 8–20。 */
   refraction?: number
-  /** 底色染色比例，建议 0.12–0.3（越低越透、越能看见背后的极光）。 */
+  /** 底色染色比例，建议 0.12–0.3（越低越透）；弹窗可用 0.9 遮住背景文字。 */
   tintAlpha?: number
+  /** 最终 alpha 下限/上限；默认 0.60/0.84，弹窗可提到 0.96/0.99。 */
+  alphaMin?: number
+  alphaMax?: number
+  /** 无 shader 时的降级底色，默认 bg-card/40。 */
+  fallbackClass?: string
   /** 高光强度，建议 0.15–0.45。 */
   specular?: number
   /** 自适应明暗强度，0 关闭。 */
@@ -175,7 +182,11 @@ export function LiquidGlass(props: LiquidGlassProps) {
     >
       <If
         when={shadersAvailable()}
-        else={<View class="absolute inset-0 border border-border bg-card/40" />}
+        else={
+          <View
+            class={`absolute inset-0 border border-border ${props.fallbackClass ?? 'bg-card/40'}`}
+          />
+        }
       >
         <Shader
           class="pointer-events-none absolute inset-0"
@@ -189,6 +200,8 @@ export function LiquidGlass(props: LiquidGlassProps) {
             blur: props.blur ?? 2.2,
             refraction: props.refraction ?? 14,
             tintAlpha: props.tintAlpha ?? 0.18,
+            alphaMin: props.alphaMin ?? 0.6,
+            alphaMax: props.alphaMax ?? 0.84,
             specular: props.specular ?? 0.28,
             adapt: props.adapt ?? 0.06,
             radius,

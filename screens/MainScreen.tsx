@@ -14,7 +14,7 @@ import { SettingsPage } from '../components/SettingsDialog'
 import { Sidebar } from '../components/Sidebar'
 import { UpdateDialog } from '../components/UpdateDialog'
 import { UpdateProgressHost } from '../components/UpdateProgressHost'
-import { IconButton, MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame } from '../components/ui'
+import { MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame, SoftButton } from '../components/ui'
 import { preferences, setColumnSizes } from '../lib/preferences'
 import { startSiteIconFetch } from '../lib/site-icons-cache'
 import { checkForUpdatesOnStartup, clearUpdateCheckResult } from '../lib/update'
@@ -152,12 +152,13 @@ export function MainScreen() {
         accessibilityLabel={t('nav.categories')}
         style={{ width: 340, maxWidth: '90%', height: '80%' }}
       >
-        <ModalFrame class="h-full overflow-hidden rounded-xl border border-border bg-card shadow-xl">
+        <ModalFrame class="h-full overflow-hidden rounded-xl border border-border shadow-xl">
           <View class="flex-row items-center justify-between border-b border-border px-2.5 py-2">
             <Text class="text-sm font-semibold text-foreground">{t('nav.categories')}</Text>
-            <IconButton
+            <SoftButton
               icon="close"
-              label={t('common.close')}
+              accessibilityLabel={t('common.close')}
+              tooltip={t('common.close')}
               onPress={() => categoriesSheetOpen.set(false)}
             />
           </View>

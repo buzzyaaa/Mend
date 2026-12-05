@@ -1,4 +1,4 @@
-- **Fixed a backup restore failure when switching vaults**: restoring into a different vault named the new database from the first 8 standard-Base64 characters of the salt. That alphabet includes `/`, so a slash in the prefix turned the filename into a two-level path and the write failed with `No such file or directory` — roughly 1 in 8 restores. The prefix now uses URL-safe Base64, with a regression test covering the exact salt that triggered the CI failure.
-- **Cleared GitHub Actions Node 20 deprecation warnings**: checkout / cache → v5, upload-artifact → v6, download-artifact → v7, action-gh-release → v3 — the first majors declaring Node 24, with no behavior change for this project.
-- **Reduced CI cache usage**: removed 16 stale caches from completed old tags (~8 GB) while keeping the active `main` and in-flight release caches.
-- This release contains native changes: full installers only, no OTA package.
+- **Unified translucent controls**: buttons, text fields, selects, tabs and switches now share one semi-transparent theme — primary-tinted active states, soft primary hover, and automatic adaptation to light/dark mode.
+- **Thicker frosted dialogs**: dialog backgrounds use a stronger blur and higher opacity, so text behind a dialog no longer shows through while the glass edges and highlight remain.
+- **Tidier category list**: category icons now sit flush left with the built-in buckets; the hover drag grip and its placeholder are gone, while drag-to-reorder still works. The New Group button drops its dashed outline and uses the shared button style.
+- **No native changes**: an OTA code package is published alongside the full installers.

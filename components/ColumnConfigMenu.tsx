@@ -5,7 +5,7 @@ import { t } from 'nsh/i18n'
 import { preferences, setColumnVisible } from '../lib/preferences'
 import type { ColumnKey } from '../lib/types'
 import { Icon } from './Icon'
-import { ActionButton } from './ui'
+import { SoftButton } from './ui'
 
 /** 三个可配置列（标签已并入标题，账号/密码与邮箱/手机号各合成一格）；
  *  label 存 key 而不是 t() 结果，保证切换语言时文案跟着变。 */
@@ -26,7 +26,7 @@ export function ColumnConfigMenu(props: { disabled?: boolean } = {}) {
 
   // 卡片视图下列配置不适用：按钮保持显示但禁用置灰，鼠标悬停显示禁止光标。
   const trigger = (
-    <ActionButton
+    <SoftButton
       icon="settings"
       label={t('entry.columns')}
       testID="column-config"

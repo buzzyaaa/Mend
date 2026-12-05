@@ -1,5 +1,4 @@
 import { Scroll, signal, Text, View } from 'nsh'
-import { Tab, Tabs } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import {
@@ -13,7 +12,15 @@ import {
 } from '../lib/state'
 import { PANEL_METRICS } from '../lib/panel-metrics'
 import type { Preset, PresetInput } from '../lib/types'
-import { ActionButton, CardHeader, EmptyState, IconButton, SettingsCard, TextField } from './ui'
+import {
+  CardHeader,
+  EmptyState,
+  SettingsCard,
+  SoftButton,
+  SoftTab,
+  SoftTabs,
+  TextField,
+} from './ui'
 
 const TYPES = ['username', 'email', 'phone', 'password'] as const
 type PresetType = (typeof TYPES)[number]
@@ -116,35 +123,36 @@ function PresetRow(props: {
       <View class="flex min-w-0 flex-row items-center" style={{ flex: 2 }}>
         {fieldView('label')}
       </View>
-      <IconButton
+      <SoftButton
         icon="check"
-        label={t('common.save')}
-        size={14}
-        class="h-7 w-7"
+        accessibilityLabel={t('common.save')}
+        tooltip={t('common.save')}
+        iconSize={14}
         disabled={!editing() || busy()}
         onPress={() => void commit()}
       />
-      <IconButton
+      <SoftButton
         icon="arrow-up"
-        label={t('entry.moveUp')}
-        size={14}
-        class="h-7 w-7"
+        accessibilityLabel={t('entry.moveUp')}
+        tooltip={t('entry.moveUp')}
+        iconSize={14}
         disabled={props.index === 0 || busy()}
         onPress={() => void movePreset(props.preset, -1)}
       />
-      <IconButton
+      <SoftButton
         icon="arrow-down"
-        label={t('entry.moveDown')}
-        size={14}
-        class="h-7 w-7"
+        accessibilityLabel={t('entry.moveDown')}
+        tooltip={t('entry.moveDown')}
+        iconSize={14}
         disabled={props.index === props.total - 1 || busy()}
         onPress={() => void movePreset(props.preset, 1)}
       />
-      <IconButton
+      <SoftButton
         icon="trash"
-        label={t('common.delete')}
-        size={14}
-        class="h-7 w-7"
+        accessibilityLabel={t('common.delete')}
+        tooltip={t('common.delete')}
+        iconSize={14}
+        tone="danger"
         onPress={() =>
           confirm.set({
             title: t('preset.edit'),
@@ -217,10 +225,9 @@ export function PresetsPage() {
               title={t('preset.title')}
               hint={t('preset.hint')}
               action={
-                <ActionButton
+                <SoftButton
                   icon="list"
                   label={t('entry.listTitle')}
-                  variant="ghost"
                   class="h-7 px-2"
                   testID="presets-back"
                   onPress={() => activePage.set('entries')}
@@ -249,9 +256,9 @@ export function PresetsPage() {
                     onSubmit={() => void submit()}
                   />
                 </View>
-                <ActionButton
+                <SoftButton
                   label={t('preset.addFor', { type: typeLabel(activeType()) })}
-                  variant="primary"
+                  tone="primary"
                   icon="plus"
                   class="shrink-0"
                   disabled={busy()}
@@ -267,24 +274,20 @@ export function PresetsPage() {
           {/* 预设列表：同样放进白色卡片，四类切换 + 行内编辑。 */}
           <SettingsCard>
             <CardHeader icon="clipboard-list" title={t('preset.listTitle')} />
-            <Tabs class="flex-row gap-1 rounded-lg bg-muted p-1">
+            <SoftTabs>
               <Each of={TYPES} key={(type) => type}>
                 {(type) => (
-                  <Tab
+                  <SoftTab
+                    label={`${typeLabel(type())} (${forType(type()).length})`}
                     selected={activeType() === type()}
                     onPress={() => {
                       activeType.set(type())
                       resetForm()
                     }}
-                    class="flex-1 items-center rounded-md px-2.5 py-1.5 selected:bg-card"
-                  >
-                    <Text class="text-xs text-foreground">
-                      {`${typeLabel(type())} (${forType(type()).length})`}
-                    </Text>
-                  </Tab>
+                  />
                 )}
               </Each>
-            </Tabs>
+            </SoftTabs>
 
             <View class="gap-1.5">
               <If when={forType(activeType()).length === 0}>

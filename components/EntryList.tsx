@@ -30,7 +30,14 @@ import { EntryCardList } from './EntryCardList'
 import { EntryDataTable } from './EntryDataTable'
 import { Icon } from './Icon'
 import { LiquidGlass } from './LiquidGlass'
-import { ActionButton, EmptyState, IconButton, SelectField } from './ui'
+import {
+  ActionButton,
+  EmptyState,
+  IconButton,
+  SelectField,
+  SoftButton,
+  SOFT_FIELD_CLASS,
+} from './ui'
 
 const SORT_OPTIONS: { value: SortMode; titleKey: string }[] = [
   { value: 'updated', titleKey: 'entry.sortUpdated' },
@@ -48,7 +55,7 @@ function ColumnHeader() {
       {/* 第一行：搜索框独占一行，居中，宽度按卡片比例。 */}
       <View class="flex-row justify-center px-4 pt-3">
         <View
-          class="relative h-9 flex-row items-center gap-2 rounded-xl border border-input bg-card px-3"
+          class={`relative h-9 flex-row items-center gap-2 rounded-xl ${SOFT_FIELD_CLASS} px-3`}
           style={{ width: searchWidth() }}
         >
           <Icon name="search" size={15} color={token('muted-foreground')} />
@@ -92,38 +99,36 @@ function ColumnHeader() {
             class="w-28"
           />
         </If>
-        <ActionButton
+        <SoftButton
           label={t('entry.listView')}
           icon="list"
-          variant={viewMode() === 'list' ? 'primary' : 'secondary'}
+          active={viewMode() === 'list'}
           testID="view-list"
           onPress={() => setViewMode('list')}
         />
-        <ActionButton
+        <SoftButton
           label={t('entry.cardView')}
           icon="grid"
-          variant={viewMode() === 'card' ? 'primary' : 'secondary'}
+          active={viewMode() === 'card'}
           testID="view-card"
           onPress={() => setViewMode('card')}
         />
-        <ActionButton
-          label={t('pasteImport.open')}
+        <SoftButton
           icon="upload"
-          variant="secondary"
+          label={t('pasteImport.open')}
           testID="paste-import"
           onPress={() => pasteImportOpen.set(true)}
         />
-        <ActionButton
-          label={t('entry.add')}
+        <SoftButton
           icon="plus"
-          variant="secondary"
+          label={t('entry.add')}
           testID="add-entry"
           onPress={() => entryEditor.set({ id: null, categoryId: currentCategoryId() })}
         />
-        <ActionButton
-          label={t('entry.showPasswords')}
+        <SoftButton
           icon={showPasswords() ? 'eye' : 'eye-off'}
-          variant={showPasswords() ? 'primary' : 'secondary'}
+          label={t('entry.showPasswords')}
+          active={showPasswords()}
           onPress={() => setShowPasswords(!showPasswords())}
         />
         <ColumnConfigMenu disabled={viewMode() !== 'list'} />

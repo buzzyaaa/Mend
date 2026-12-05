@@ -5,9 +5,8 @@ import { t } from 'nsh/i18n'
 import { errorText } from '../lib/errors'
 import * as native from '../lib/native'
 import {
-  ActionButton,
   Field,
-  IconButton,
+  SoftButton,
   SwitchField,
   TextField,
   MODAL_BACKDROP_CLASS,
@@ -73,7 +72,7 @@ export function GeneratorDialog(props: {
       style={{ width: 460, maxWidth: '92%' }}
     >
       <ModalFrame
-        class="gap-3 overflow-hidden rounded-xl border border-border bg-card p-4 shadow-xl"
+        class="gap-3 overflow-hidden rounded-xl border border-border p-4 shadow-xl"
         maxHeight={Math.max(360, windowSize().height - 80)}
       >
         <View class="flex-row items-start gap-3">
@@ -81,7 +80,12 @@ export function GeneratorDialog(props: {
             <Text class="text-sm font-semibold text-foreground">{t('generator.title')}</Text>
             <Text class="text-xs text-muted-foreground">{t('generator.hint')}</Text>
           </View>
-          <IconButton icon="close" label={t('common.close')} onPress={props.onClose} />
+          <SoftButton
+            icon="close"
+            accessibilityLabel={t('common.close')}
+            tooltip={t('common.close')}
+            onPress={props.onClose}
+          />
         </View>
 
         <Field label={t('generator.length')}>
@@ -151,7 +155,7 @@ export function GeneratorDialog(props: {
               <Text class="flex-1 text-xs font-mono text-foreground">
                 {generated() || t('generator.placeholder')}
               </Text>
-              <ActionButton label={t('generator.regenerate')} icon="refresh" onPress={generate} />
+              <SoftButton label={t('generator.regenerate')} icon="refresh" onPress={generate} />
             </View>
           </Field>
           <If when={generatorError()}>
@@ -160,10 +164,10 @@ export function GeneratorDialog(props: {
         </View>
 
         <View class="flex-row justify-end gap-2">
-          <ActionButton label={t('common.cancel')} variant="ghost" onPress={props.onClose} />
-          <ActionButton
+          <SoftButton label={t('common.cancel')} onPress={props.onClose} />
+          <SoftButton
             label={t('generator.fill')}
-            variant="primary"
+            tone="primary"
             icon="check"
             disabled={!generated()}
             onPress={useGenerated}

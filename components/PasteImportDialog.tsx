@@ -10,13 +10,13 @@ import { categories, pasteImportOpen, refreshCategories, refreshEntries, toast }
 import { CategoryIcon } from './CategoryIcon'
 import { Icon } from './Icon'
 import {
-  ActionButton,
   Field,
-  IconButton,
   MODAL_BACKDROP_CLASS,
   MODAL_CLASS,
   ModalFrame,
   SelectField,
+  SoftButton,
+  SOFT_FIELD_CLASS,
   TextField,
 } from './ui'
 
@@ -176,11 +176,16 @@ export function PasteImportDialog() {
           <Text class="text-sm font-semibold text-foreground">{t('pasteImport.title')}</Text>
           <Text class="text-xs text-muted-foreground">{t('pasteImport.localOnly')}</Text>
         </View>
-        <IconButton icon="close" label={t('common.close')} onPress={close} />
+        <SoftButton
+          icon="close"
+          accessibilityLabel={t('common.close')}
+          tooltip={t('common.close')}
+          onPress={close}
+        />
       </View>
 
       <Field label={t('pasteImport.input')} hint={t('pasteImport.inputHint')}>
-        <View class="overflow-hidden rounded-md border border-input bg-background">
+        <View class={`overflow-hidden rounded-md ${SOFT_FIELD_CLASS}`}>
           <TextField
             value={raw()}
             onChange={(value) => raw.set(value)}
@@ -200,19 +205,14 @@ export function PasteImportDialog() {
       </Field>
 
       <View class="flex-row items-center gap-2">
-        <ActionButton
+        <SoftButton
           label={t('pasteImport.parse')}
           icon="clipboard-list"
-          variant="primary"
+          tone="primary"
           onPress={parse}
           disabled={raw().trim().length === 0 || busy()}
         />
-        <ActionButton
-          label={t('pasteImport.clear')}
-          variant="ghost"
-          onPress={clearAll}
-          disabled={busy()}
-        />
+        <SoftButton label={t('pasteImport.clear')} onPress={clearAll} disabled={busy()} />
         <If when={parsed()}>
           <Text class="flex-1 text-right text-xs text-muted-foreground">
             {t('pasteImport.parsed', { count: drafts().length, format: t(FORMAT_KEYS[format()]) })}
@@ -264,16 +264,18 @@ export function PasteImportDialog() {
                       .join(' · ')}
                   </Text>
                 </View>
-                <IconButton
+                <SoftButton
                   icon="edit"
-                  label={t('common.edit')}
+                  accessibilityLabel={t('common.edit')}
+                  tooltip={t('common.edit')}
                   onPress={() => startEdit(index)}
                   disabled={editingIndex() === index}
                 />
-                <IconButton
+                <SoftButton
                   icon="trash"
-                  label={t('common.delete')}
-                  tone="destructive"
+                  accessibilityLabel={t('common.delete')}
+                  tooltip={t('common.delete')}
+                  tone="danger"
                   onPress={() => remove(index)}
                 />
               </View>
@@ -292,9 +294,10 @@ export function PasteImportDialog() {
                 <Text class="text-xs font-medium text-foreground">
                   {t('pasteImport.editDraft')}
                 </Text>
-                <IconButton
+                <SoftButton
                   icon="close"
-                  label={t('common.close')}
+                  accessibilityLabel={t('common.close')}
+                  tooltip={t('common.close')}
                   onPress={() => editing.set(null)}
                 />
               </View>
@@ -366,11 +369,7 @@ export function PasteImportDialog() {
                 />
               </Field>
               <View class="flex-row justify-end">
-                <ActionButton
-                  label={t('pasteImport.editDone')}
-                  variant="secondary"
-                  onPress={finishEdit}
-                />
+                <SoftButton label={t('pasteImport.editDone')} onPress={finishEdit} />
               </View>
             </View>
           </If>
@@ -394,15 +393,10 @@ export function PasteImportDialog() {
       </If>
 
       <View class="flex-row justify-end gap-2 pt-1">
-        <ActionButton
-          label={t('common.cancel')}
-          variant="ghost"
-          onPress={close}
-          disabled={busy()}
-        />
-        <ActionButton
+        <SoftButton label={t('common.cancel')} onPress={close} disabled={busy()} />
+        <SoftButton
           label={t('pasteImport.import', { count: selectedCount() })}
-          variant="primary"
+          tone="primary"
           icon="check"
           disabled={!parsed() || selectedCount() === 0 || busy()}
           onPress={importSelected}
@@ -423,7 +417,7 @@ export function PasteImportDialog() {
       style={{ width: 720, maxWidth: '94%' }}
     >
       <ModalFrame
-        class="overflow-hidden rounded-xl border border-border bg-card shadow-xl"
+        class="overflow-hidden rounded-xl border border-border shadow-xl"
         maxHeight={Math.max(400, windowSize().height - 72)}
       >
         <Scroll style={{ maxHeight: Math.max(400, windowSize().height - 72) }} contentClass="p-4">

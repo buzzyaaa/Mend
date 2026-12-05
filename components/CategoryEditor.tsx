@@ -1,5 +1,5 @@
 import { computed, effect, Image, Scroll, signal, Text, token, View, windowSize } from 'nsh'
-import { Dialog, Switch, Tooltip } from 'nsh/base'
+import { Dialog, Tooltip } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import { errorText } from '../lib/errors'
@@ -19,10 +19,10 @@ import type { CategoryInput } from '../lib/types'
 import { CategoryIcon } from './CategoryIcon'
 import { Icon } from './Icon'
 import {
-  ActionButton,
   ColorPickerControl,
   Field,
-  IconButton,
+  SoftButton,
+  SoftSwitch,
   TextField,
   MODAL_BACKDROP_CLASS,
   MODAL_CLASS,
@@ -140,7 +140,7 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
       style={{ width: 540, maxWidth: '94%' }}
     >
       <ModalFrame
-        class="overflow-hidden rounded-xl border border-border bg-card shadow-xl"
+        class="overflow-hidden rounded-xl border border-border shadow-xl"
         maxHeight={modalMaxHeight}
       >
         <Scroll
@@ -155,9 +155,10 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
               </Text>
               <Text class="text-xs text-muted-foreground">{t('category.hint')}</Text>
             </View>
-            <IconButton
+            <SoftButton
               icon="close"
-              label={t('common.close')}
+              accessibilityLabel={t('common.close')}
+              tooltip={t('common.close')}
               onPress={() => categoryEditor.set(null)}
             />
           </View>
@@ -190,13 +191,11 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
               action={
                 <View class="flex-row items-center gap-1.5">
                   <Text class="text-[11px] text-muted-foreground">{t('category.noColor')}</Text>
-                  <Switch
+                  <SoftSwitch
                     checked={color() === null}
                     onChange={(event) => color.set(event.checked ? null : CATEGORY_COLORS[0])}
-                    accessibilityLabel={t('category.noColor')}
+                    label={t('category.noColor')}
                     testID="category-no-color"
-                    trackClass="h-5 w-9 cursor-pointer flex-row items-center justify-start rounded-full bg-muted p-0.5 transition checked:bg-primary"
-                    thumbClass="h-4 w-4 rounded-full bg-background checked:translate-x-4"
                   />
                 </View>
               }
@@ -307,9 +306,10 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
                   </Text>
                 </If>
                 <View class="flex-row items-center justify-between gap-2">
-                  <IconButton
+                  <SoftButton
                     icon="chevron-left"
-                    label={t('category.iconPrevious')}
+                    accessibilityLabel={t('category.iconPrevious')}
+                    tooltip={t('category.iconPrevious')}
                     disabled={iconPage() === 0}
                     onPress={() => iconPage.set(Math.max(0, iconPage() - 1))}
                     testID="category-icon-prev"
@@ -321,9 +321,10 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
                       count: filteredIcons().length,
                     })}
                   </Text>
-                  <IconButton
+                  <SoftButton
                     icon="chevron-right"
-                    label={t('category.iconNext')}
+                    accessibilityLabel={t('category.iconNext')}
+                    tooltip={t('category.iconNext')}
                     disabled={iconPage() >= pageCount() - 1}
                     onPress={() => iconPage.set(Math.min(pageCount() - 1, iconPage() + 1))}
                     testID="category-icon-next"
@@ -331,10 +332,9 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
                 </View>
                 <If when={!iconPackStatus('category-icons-soft3d').installed}>
                   <View class="flex-row justify-center pt-0.5">
-                    <ActionButton
+                    <SoftButton
                       label={t('iconPack.downloadMore')}
                       icon="download"
-                      variant="primary-ghost"
                       onPress={openIconPackSettings}
                       testID="category-more-icons"
                     />
@@ -345,10 +345,10 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
 
             <View class="flex-row items-center justify-between gap-2 pt-1">
               <If when={editing()}>
-                <ActionButton
+                <SoftButton
                   label={t('sidebar.delete')}
                   icon="trash"
-                  variant="danger"
+                  tone="danger"
                   onPress={() =>
                     confirm.set({
                       title: t('sidebar.delete'),
@@ -364,14 +364,10 @@ export function CategoryEditor(props: { state: { id: string | null } }) {
                 />
               </If>
               <View class="flex-1" />
-              <ActionButton
-                label={t('common.cancel')}
-                variant="ghost"
-                onPress={() => categoryEditor.set(null)}
-              />
-              <ActionButton
+              <SoftButton label={t('common.cancel')} onPress={() => categoryEditor.set(null)} />
+              <SoftButton
                 label={t('common.save')}
-                variant="primary"
+                tone="primary"
                 icon="check"
                 disabled={busy()}
                 onPress={() => void submit()}

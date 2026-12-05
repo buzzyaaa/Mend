@@ -3,7 +3,7 @@ import { t } from 'nsh/i18n'
 import { Dialog } from 'nsh/base'
 
 import { confirm } from '../lib/state'
-import { ActionButton, MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame } from './ui'
+import { SoftButton, MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame } from './ui'
 
 export function ConfirmDialog() {
   return (
@@ -25,15 +25,14 @@ export function ConfirmDialog() {
           backdropClass={MODAL_BACKDROP_CLASS}
           style={{ width: 420, maxWidth: '90%' }}
         >
-          <ModalFrame class="gap-3 rounded-xl border border-border bg-card p-4 shadow-xl">
+          <ModalFrame class="gap-3 rounded-xl border border-border p-4 shadow-xl">
             <View class="gap-1.5">
               <Text class="text-sm font-semibold text-foreground">{state().title}</Text>
               <Text class="text-xs text-muted-foreground">{state().message}</Text>
             </View>
             <View class="flex-row justify-end gap-2">
-              <ActionButton
+              <SoftButton
                 label={state().cancelLabel ?? t('common.cancel')}
-                variant="ghost"
                 testID="confirm-cancel"
                 onPress={() => {
                   const action = state().onCancel
@@ -41,9 +40,9 @@ export function ConfirmDialog() {
                   if (action) void action()
                 }}
               />
-              <ActionButton
+              <SoftButton
                 label={state().confirmLabel}
-                variant={state().destructive ? 'danger' : 'primary'}
+                tone={state().destructive ? 'danger' : 'primary'}
                 testID="confirm-ok"
                 onPress={() => {
                   const action = state().onConfirm

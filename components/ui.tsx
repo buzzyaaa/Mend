@@ -10,6 +10,8 @@ import {
   Menu,
   MenuItem,
   Switch,
+  Tab,
+  Tabs,
   Tooltip,
   type SelectItem,
 } from 'nsh/base'
@@ -60,6 +62,11 @@ export function hexColor(value: string): string {
   return value.trim().toUpperCase()
 }
 
+/** 所有输入型控件（输入框 / 下拉 / 颜色字段 / 搜索框）共用的半透明底：
+ *  与 `SoftButton` 同一套主题 token，hover 浅主色、聚焦主色描边，夜间模式自动适配。 */
+export const SOFT_FIELD_CLASS =
+  'border border-border/60 bg-card/50 text-foreground transition hover:bg-primary/10 focus:border-primary/50'
+
 /** 分类颜色选择器：饱和度/明度区域 + 色相 + 不透明度 + 十六进制输入。
  *  受控组件：值来自调用方 signal，改动经 `onChange` 回写（带透明度时是 8 位 hex）。 */
 export function ColorPickerControl(props: {
@@ -94,7 +101,7 @@ export function ColorPickerControl(props: {
         <ColorField
           format="hex"
           accessibilityLabel={t('common.hex')}
-          class="h-7 w-24 rounded-md border border-border bg-background px-2 text-right text-[11px]"
+          class={`h-7 w-24 rounded-md px-2 text-right text-[11px] ${SOFT_FIELD_CLASS}`}
         />
       </View>
       {/* 透明度：轨道透出棋盘格，拖到 0 时分组底色完全透明。 */}
@@ -112,7 +119,7 @@ export function ColorPickerControl(props: {
         <ColorField
           channel="alpha"
           accessibilityLabel={t('category.opacity')}
-          class="h-7 w-24 rounded-md border border-border bg-background px-2 text-right text-[11px]"
+          class={`h-7 w-24 rounded-md px-2 text-right text-[11px] ${SOFT_FIELD_CLASS}`}
         />
       </View>
     </ColorPicker>
@@ -189,6 +196,119 @@ export function ActionButton(props: {
           </Text>
         ) : null}
       </View>
+    </Button>
+  )
+}
+
+/** 统一按钮：半透明底色 + 主色激活态，兼容点击 / 菜单触发 / toggle / 纯图标。
+ *
+ *  - 有文字：圆角矩形，左右内边距固定 15px；
+ *  - 只有图标：32×32 圆角正方形，四边等距；
+ *  - 占满空间（w-full / flex-1）时内容居中。
+ *  底色、描边与文字全部走主题 token 的 alpha 变体，深浅色模式自动适配。 */
+export function SoftButton(props: {
+  label?: string
+  icon?: IconName
+  /** 任意前置视觉（SelectField 的分类图标等），与 icon 互斥、优先 icon。 */
+  leading?: JSX.Element
+  active?: boolean
+  tone?: 'default' | 'primary' | 'danger' | 'warning'
+  onPress?: () => void
+  disabled?: boolean
+  class?: string
+  style?: ViewStyle
+  testID?: string
+  accessibilityLabel?: string
+  tooltip?: string
+  iconSize?: number
+  iconColor?: string
+  /** 仅在需要打破默认 15px 左右内边距时传入。 */
+  paddingClass?: string
+}) {
+  const tone = () => props.tone ?? 'default'
+  const active = () => !!props.active || tone() === 'primary'
+  const fgToken = () =>
+    active()
+      ? 'primary'
+      : tone() === 'danger'
+        ? 'destructive'
+        : tone() === 'warning'
+          ? 'warning'
+          : 'foreground'
+  const fgClass = () =>
+    active()
+      ? 'text-primary'
+      : tone() === 'danger'
+        ? 'text-destructive'
+        : tone() === 'warning'
+          ? 'text-warning'
+          : 'text-foreground'
+  const bgClass = () =>
+    active()
+      ? 'bg-primary/20'
+      : tone() === 'danger'
+        ? 'bg-destructive/10'
+        : tone() === 'warning'
+          ? 'bg-warning/10'
+          : 'bg-card/60'
+  const hoverClass = () =>
+    active()
+      ? 'hover:bg-primary/25'
+      : tone() === 'danger'
+        ? 'hover:bg-destructive/15'
+        : tone() === 'warning'
+          ? 'hover:bg-warning/15'
+          : 'hover:bg-primary/10'
+  const iconOnly = !props.label && !props.leading
+  const shape = iconOnly
+    ? 'h-8 w-8 rounded-lg'
+    : `h-8 flex-row items-center justify-center rounded-lg ${props.paddingClass ?? 'px-[15px]'}`
+  const tipText = () => props.tooltip ?? (iconOnly ? props.accessibilityLabel : undefined)
+  return (
+    <Button
+      class={
+        `${shape} flex-row items-center justify-center gap-1.5 border border-border/60 text-xs font-medium ` +
+        `${fgClass()} ${bgClass()} ${hoverClass()} transition active:opacity-75 ` +
+        `${BUTTON_CURSOR} disabled:opacity-45 ${props.class ?? ''}`
+      }
+      style={props.style}
+      onPress={
+        props.onPress
+          ? () => {
+              touchActivity()
+              props.onPress?.()
+            }
+          : undefined
+      }
+      disabled={props.disabled}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
+      testID={props.testID}
+      tooltip={
+        tipText() ? (
+          <Tooltip
+            placement="top"
+            delay={350}
+            class="rounded-md border border-border bg-popover px-2 py-1 shadow-md"
+          >
+            <Text class="text-[11px] text-popover-foreground">{tipText()}</Text>
+          </Tooltip>
+        ) : undefined
+      }
+    >
+      {props.icon ? (
+        <Icon
+          name={props.icon}
+          size={props.iconSize ?? 14}
+          color={props.iconColor ?? token(fgToken())}
+        />
+      ) : (
+        (props.leading ?? null)
+      )}
+      {props.label ? (
+        <Text class={`text-xs font-medium ${fgClass()}`} style={{ numberOfLines: 1 }}>
+          {props.label}
+        </Text>
+      ) : null}
     </Button>
   )
 }
@@ -330,9 +450,7 @@ export function Field(props: {
  *  高度统一为 32（`h-8`），与 `ActionButton`／`SelectField` 的触发器同高，
  *  这样「输入框 + 按钮」并排时不会一高一矮（预设弹窗那行就是这个问题）。
  *  多行输入自己带 `style.height`，不套 `h-8`。 */
-const INPUT_CLASS =
-  'w-full rounded-md border border-input bg-background px-2.5 text-xs ' +
-  'text-foreground placeholder:text-muted-foreground'
+const INPUT_CLASS = `w-full rounded-md px-2.5 text-xs text-foreground placeholder:text-muted-foreground ${SOFT_FIELD_CLASS}`
 /** 外套 Scroll 的多行输入框用：边框与底色交给外层容器，否则会出现「框里还有一个框」。 */
 const INPUT_FRAMELESS_CLASS =
   'w-full bg-transparent px-2.5 text-xs text-foreground placeholder:text-muted-foreground'
@@ -453,9 +571,8 @@ export function SelectField(props: {
   const trigger = (
     <Button
       class={
-        'h-8 w-full flex-row items-center justify-between gap-2 rounded-md border border-input ' +
-        'bg-background px-2.5 transition ' +
-        (props.disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer hover:bg-accent')
+        `h-8 w-full flex-row items-center justify-between gap-2 rounded-md px-2.5 ${SOFT_FIELD_CLASS} ` +
+        (props.disabled ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer')
       }
       disabled={props.disabled}
       accessibilityLabel={title()}
@@ -518,6 +635,34 @@ export function SelectField(props: {
   )
 }
 
+/** 统一开关样式：轨道与滑块都用主题色半透明版本，夜间模式自动适配。 */
+export const SOFT_SWITCH_TRACK_CLASS =
+  'h-5 w-9 flex-row items-center justify-start rounded-full border border-border/60 bg-muted/50 p-0.5 transition ' +
+  'checked:border-primary/50 checked:bg-primary/45 disabled:opacity-45'
+export const SOFT_SWITCH_THUMB_CLASS =
+  'h-4 w-4 rounded-full bg-card/90 shadow-sm transition checked:translate-x-4 checked:bg-card/95'
+
+/** 统一开关：保留 nsh Switch 的交互与无障碍语义，只替换视觉。 */
+export function SoftSwitch(props: {
+  checked: boolean
+  onChange: (event: { checked: boolean }) => void
+  label?: string
+  disabled?: boolean
+  testID?: string
+}) {
+  return (
+    <Switch
+      checked={props.checked}
+      onChange={props.onChange}
+      disabled={props.disabled}
+      testID={props.testID}
+      accessibilityLabel={props.label}
+      trackClass={SOFT_SWITCH_TRACK_CLASS + (props.disabled ? '' : ' cursor-pointer')}
+      thumbClass={SOFT_SWITCH_THUMB_CLASS}
+    />
+  )
+}
+
 export function SwitchField(props: {
   checked: boolean
   onChange: (checked: boolean) => void
@@ -529,9 +674,8 @@ export function SwitchField(props: {
   /** 可选测试标识：同时挂在 Switch 与外层可点 View 上，供回归定位。 */
   testID?: string
 }) {
-  const cursorClass = props.disabled ? 'cursor-not-allowed' : 'cursor-pointer'
   const control = (
-    <Switch
+    <SoftSwitch
       checked={props.checked}
       onChange={(event) => {
         touchActivity()
@@ -539,9 +683,7 @@ export function SwitchField(props: {
       }}
       disabled={props.disabled}
       testID={props.testID}
-      accessibilityLabel={props.label}
-      trackClass={`h-5 w-9 flex-row items-center justify-start rounded-full bg-muted p-0.5 transition checked:bg-primary ${cursorClass}`}
-      thumbClass="h-4 w-4 rounded-full bg-background checked:translate-x-4"
+      label={props.label}
     />
   )
   const press = props.disabled
@@ -608,6 +750,50 @@ export function Chip(props: {
         {props.label}
       </Text>
     </View>
+  )
+}
+
+/** 统一分段切换容器：半透明底 + 细描边，与 SoftButton / 输入框共用一套主题色。 */
+export function SoftTabs(props: { children: JSX.Element; class?: string }) {
+  return (
+    <Tabs
+      class={`flex-row gap-1 rounded-lg border border-border/60 bg-card/40 p-1 ${props.class ?? ''}`}
+    >
+      {props.children}
+    </Tabs>
+  )
+}
+
+/** 统一分段切换项：选中态为半透明主色底 + 主色文字，hover 浅主色。 */
+export function SoftTab(props: {
+  label: string
+  selected: boolean
+  onPress?: () => void
+  class?: string
+  testID?: string
+}) {
+  return (
+    <Tab
+      selected={props.selected}
+      testID={props.testID}
+      onPress={
+        props.onPress
+          ? () => {
+              touchActivity()
+              props.onPress?.()
+            }
+          : undefined
+      }
+      class={
+        `flex-1 items-center justify-center rounded-md px-2.5 py-1.5 text-xs transition hover:bg-primary/10 ` +
+        (props.selected ? 'bg-primary/20 font-medium text-primary ' : 'text-foreground ') +
+        (props.class ?? '')
+      }
+    >
+      <Text class={props.selected ? 'text-xs font-medium text-primary' : 'text-xs text-foreground'}>
+        {props.label}
+      </Text>
+    </Tab>
   )
 }
 
@@ -716,11 +902,26 @@ export function Spinner(props: { label?: string }) {
  *  （`Overlay` 会自动挂到最近的 Dialog 根视图）。弹窗打开时主界面那份由
  *  `modalOpen` 隐藏，避免同一句提示出现两次。 */
 export function ModalFrame(props: { class?: string; maxHeight?: number; children: JSX.Element }) {
+  // 弹窗统一走玻璃容器：调用方只给尺寸/圆角/描边，不再自己铺实底 bg-card。
+  // ToastHost 必须留在玻璃里层，否则桌面独立窗口下提示条盖不到遮罩之上。
   return (
-    <View class={props.class} style={{ maxHeight: props.maxHeight }}>
-      {props.children}
-      <ToastHost />
-    </View>
+    <LiquidGlass
+      radius={12}
+      blur={10}
+      refraction={18}
+      specular={0.22}
+      tintAlpha={0.9}
+      alphaMin={0.96}
+      alphaMax={0.99}
+      fallbackClass="bg-card/95"
+      class={props.class}
+      style={{ maxHeight: props.maxHeight }}
+    >
+      <>
+        {props.children}
+        <ToastHost />
+      </>
+    </LiquidGlass>
   )
 }
 

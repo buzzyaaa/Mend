@@ -1,5 +1,5 @@
 import { cleanup, effect, Scroll, signal, Text, View, windowSize } from 'nsh'
-import { Dialog, Switch, Tab, Tabs, TextView } from 'nsh/base'
+import { Dialog, TextView } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
 import { errorText } from '../lib/errors'
@@ -18,9 +18,7 @@ import * as native from '../lib/native'
 import { GeneratorDialog } from './GeneratorDialog'
 import { PresetPicker } from './PresetPicker'
 import {
-  ActionButton,
   Field,
-  IconButton,
   SelectField,
   Spinner,
   PasswordField,
@@ -28,6 +26,11 @@ import {
   MODAL_BACKDROP_CLASS,
   MODAL_CLASS,
   ModalFrame,
+  SoftButton,
+  SoftSwitch,
+  SoftTab,
+  SoftTabs,
+  SOFT_FIELD_CLASS,
 } from './ui'
 import { CategoryIcon } from './CategoryIcon'
 
@@ -153,8 +156,8 @@ export function EntryEditor(props: { state: EntryEditorState }) {
     const value = presetProbe()[type].trim()
     const canSave = value.length > 0 && !findPresetByValue(type, value)
     return (
-      <ActionButton
-        variant={canSave ? 'primary-ghost' : 'ghost'}
+      <SoftButton
+        tone={canSave ? 'primary' : undefined}
         label={t('preset.saveCurrent')}
         class="h-4 px-1"
         testID={testID}
@@ -226,7 +229,12 @@ export function EntryEditor(props: { state: EntryEditorState }) {
           </Text>
           <Text class="text-xs text-muted-foreground">{t('entry.formHint')}</Text>
         </View>
-        <IconButton icon="close" label={t('common.close')} onPress={requestClose} />
+        <SoftButton
+          icon="close"
+          accessibilityLabel={t('common.close')}
+          tooltip={t('common.close')}
+          onPress={requestClose}
+        />
       </View>
 
       <If when={loading()}>
@@ -290,15 +298,13 @@ export function EntryEditor(props: { state: EntryEditorState }) {
                     form.update((current) => ({ ...current, favorite: !current.favorite }))
                   }}
                 >
-                  <Switch
+                  <SoftSwitch
                     checked={form().favorite}
                     onChange={(event) => {
                       touchActivity()
                       form.update((current) => ({ ...current, favorite: event.checked }))
                     }}
-                    trackClass="h-5 w-9 flex-row items-center justify-start rounded-full bg-muted p-0.5 transition checked:bg-primary cursor-pointer"
-                    thumbClass="h-4 w-4 rounded-full bg-background checked:translate-x-4"
-                    accessibilityLabel={t('entry.star')}
+                    label={t('entry.star')}
                   />
                   <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
                     {t('entry.starredHint')}
@@ -344,9 +350,10 @@ export function EntryEditor(props: { state: EntryEditorState }) {
                     accessibilityLabel={t('entry.password')}
                     class="flex-1"
                   />
-                  <IconButton
+                  <SoftButton
                     icon="sparkles"
-                    label={t('generator.open')}
+                    accessibilityLabel={t('generator.open')}
+                    tooltip={t('generator.open')}
                     onPress={() => generatorOpen.set(true)}
                   />
                 </View>
@@ -398,22 +405,18 @@ export function EntryEditor(props: { state: EntryEditorState }) {
           <View class="gap-2">
             <View class="flex-row items-center justify-between">
               <Text class="text-xs font-medium text-muted-foreground">{t('entry.notes')}</Text>
-              <Tabs class="flex-row gap-1 rounded-md bg-muted p-0.5">
-                <Tab
+              <SoftTabs>
+                <SoftTab
+                  label={t('entry.notesEdit')}
                   selected={tab() === 'edit'}
                   onPress={() => tab.set('edit')}
-                  class="rounded px-2.5 py-1 selected:bg-card"
-                >
-                  <Text class="text-xs text-foreground">{t('entry.notesEdit')}</Text>
-                </Tab>
-                <Tab
+                />
+                <SoftTab
+                  label={t('entry.notesPreview')}
                   selected={tab() === 'preview'}
                   onPress={() => tab.set('preview')}
-                  class="rounded px-2.5 py-1 selected:bg-card"
-                >
-                  <Text class="text-xs text-foreground">{t('entry.notesPreview')}</Text>
-                </Tab>
-              </Tabs>
+                />
+              </SoftTabs>
             </View>
             <If when={tab() === 'edit'}>
               {/* 固定高度 + 裁剪的容器：把滚动尺寸测量挡在这一层，避免多行 Input
@@ -437,10 +440,7 @@ export function EntryEditor(props: { state: EntryEditorState }) {
               </View>
             </If>
             <If when={tab() === 'preview'}>
-              <View
-                class="rounded-md border border-input bg-background p-3"
-                style={{ height: 180 }}
-              >
+              <View class={`rounded-md p-3 ${SOFT_FIELD_CLASS}`} style={{ height: 180 }}>
                 <Scroll class="flex-1">
                   <If when={form().notes.trim().length > 0}>
                     <TextView markdown={form().notes} selectable class="text-xs text-foreground" />
@@ -460,10 +460,10 @@ export function EntryEditor(props: { state: EntryEditorState }) {
           </If>
 
           <View class="flex-row justify-end gap-2 pt-1">
-            <ActionButton label={t('common.cancel')} variant="ghost" onPress={requestClose} />
-            <ActionButton
+            <SoftButton label={t('common.cancel')} onPress={requestClose} />
+            <SoftButton
               label={t('common.save')}
-              variant="primary"
+              tone="primary"
               icon="check"
               disabled={busy()}
               onPress={() => void save()}
@@ -487,7 +487,7 @@ export function EntryEditor(props: { state: EntryEditorState }) {
         style={{ width: 760, maxWidth: '94%' }}
       >
         <ModalFrame
-          class="overflow-hidden rounded-xl border border-border bg-card shadow-xl"
+          class="overflow-hidden rounded-xl border border-border shadow-xl"
           maxHeight={Math.max(360, windowSize().height - 72)}
         >
           <Scroll style={{ maxHeight: Math.max(360, windowSize().height - 72) }} contentClass="p-4">

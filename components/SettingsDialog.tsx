@@ -83,14 +83,13 @@ import { clearSiteIcons, startSiteIconFetch, stopSiteIconFetch } from '../lib/si
 import * as native from '../lib/native'
 
 import {
-  ActionButton,
   Badge,
   CardHeader,
   Field,
-  IconButton,
   PasswordField,
   SelectField,
   SettingsCard,
+  SoftButton,
   SwitchField,
   WarningBanner,
 } from './ui'
@@ -593,10 +592,9 @@ export function SettingsPage() {
                   </Text>
                 </View>
                 <View class={phone() ? '' : 'pt-[20px]'}>
-                  <ActionButton
+                  <SoftButton
                     label={updateBusy() ? t('common.loading') : t('update.checkNow')}
                     icon="refresh"
-                    paddingClass="px-[15px]"
                     testID="settings-check-update"
                     disabled={updateBusy()}
                     onPress={() => void checkForUpdates()}
@@ -623,10 +621,10 @@ export function SettingsPage() {
                       })}
                     </Text>
                   </View>
-                  <ActionButton
+                  <SoftButton
                     label={t('update.updateNow')}
                     icon="download"
-                    variant="primary"
+                    tone="primary"
                     disabled={updateBusy()}
                     onPress={() => openUpdatePrompt('package')}
                   />
@@ -644,10 +642,10 @@ export function SettingsPage() {
                     </Text>
                     <Text class="text-[11px] text-muted-foreground">{t('update.notesTitle')}</Text>
                   </View>
-                  <ActionButton
+                  <SoftButton
                     label={t('update.updateNow')}
                     icon="download"
-                    variant="primary"
+                    tone="primary"
                     disabled={updateBusy() || !updateApp()?.canInstall}
                     onPress={() => openUpdatePrompt('app')}
                   />
@@ -898,10 +896,10 @@ export function SettingsPage() {
                     accessibilityLabel={t('settings.confirmPassword')}
                   />
                 </Field>
-                <ActionButton
+                <SoftButton
                   label={passwordBusy() ? t('common.loading') : t('common.save')}
                   icon="check"
-                  variant="primary"
+                  tone="primary"
                   disabled={passwordBusy()}
                   class={controlClass()}
                   testID="settings-save-password"
@@ -930,9 +928,10 @@ export function SettingsPage() {
                     {status().dbPath || '…'}
                   </Text>
                 </View>
-                <IconButton
+                <SoftButton
                   icon="copy"
-                  label={t('vault.copyPath')}
+                  accessibilityLabel={t('vault.copyPath')}
+                  tooltip={t('vault.copyPath')}
                   testID="settings-copy-path"
                   disabled={!status().dbPath}
                   onPress={() => void copyText(status().dbPath)}
@@ -981,13 +980,14 @@ export function SettingsPage() {
                               {path}
                             </Text>
                           </View>
-                          <IconButton
+                          <SoftButton
                             icon="trash"
-                            label={t('vault.removeRecent')}
+                            tone="danger"
+                            iconSize={14}
+                            accessibilityLabel={t('vault.removeRecent')}
+                            tooltip={t('vault.removeRecent')}
                             testID={`settings-recent-remove-${index}`}
-                            tone="destructive"
-                            size={14}
-                            class="h-7 w-7 shrink-0"
+                            class="shrink-0"
                             onPress={() => removeRecent(path)}
                           />
                         </View>
@@ -1001,27 +1001,27 @@ export function SettingsPage() {
                 <Text class="text-[10px] text-muted-foreground">{t('vault.removeRecentHint')}</Text>
               </View>
               <View class={phone() ? 'gap-2' : 'flex-row flex-wrap gap-2'}>
-                <ActionButton
+                <SoftButton
                   label={t('vault.reveal')}
                   icon="eye"
                   class={phone() ? 'w-full' : ''}
                   onPress={() => void reveal()}
                 />
-                <ActionButton
+                <SoftButton
                   label={t('vault.switch')}
                   icon="folder"
                   class={phone() ? 'w-full' : ''}
                   disabled={authBusy()}
                   onPress={() => void pickExistingVaultFile()}
                 />
-                <ActionButton
+                <SoftButton
                   label={t('vault.create')}
                   icon="plus"
                   class={phone() ? 'w-full' : ''}
                   disabled={authBusy()}
                   onPress={() => void pickNewVaultFile()}
                 />
-                <ActionButton
+                <SoftButton
                   label={t('vault.useDefault')}
                   icon="restore"
                   class={phone() ? 'w-full' : ''}
@@ -1064,16 +1064,16 @@ export function SettingsPage() {
                 <Text class="text-[10px] text-muted-foreground">{t('backup.storageHint')}</Text>
               </View>
               <View class={phone() ? 'gap-2' : 'flex-row flex-wrap gap-2'}>
-                <ActionButton
+                <SoftButton
                   label={backupBusy() ? t('common.loading') : t('backup.create')}
                   icon="download"
-                  variant="primary"
+                  tone="primary"
                   class={phone() ? 'w-full' : ''}
                   testID="settings-backup-create"
                   disabled={backupBusy()}
                   onPress={() => void backupNow()}
                 />
-                <ActionButton
+                <SoftButton
                   label={t('backup.open')}
                   icon="folder"
                   class={phone() ? 'w-full' : ''}
@@ -1081,7 +1081,7 @@ export function SettingsPage() {
                   disabled={!backupPath() || backupBusy()}
                   onPress={() => void openBackup()}
                 />
-                <ActionButton
+                <SoftButton
                   label={t('backup.restore')}
                   icon="upload"
                   class={phone() ? 'w-full' : ''}
@@ -1105,11 +1105,10 @@ export function SettingsPage() {
               {/* 图标缓存：跟图标资源放在一起，提示文案走卡片全宽不换行。 */}
               <View class="gap-1">
                 <Field label={t('settings.iconsCache')} icon="database" class={controlClass()}>
-                  <ActionButton
+                  <SoftButton
                     label={t('settings.clearIcons')}
                     icon="trash"
                     class="self-start"
-                    paddingClass="px-[30px]"
                     onPress={async () => {
                       try {
                         const removed = await clearSiteIcons()
@@ -1148,7 +1147,7 @@ export function SettingsPage() {
                       </View>
                       <View class={phone() ? 'gap-2' : 'flex-row gap-2'}>
                         {ICON_PACK_SOURCES.map((source) => (
-                          <ActionButton
+                          <SoftButton
                             label={t(pack.downloadKeys[source])}
                             icon="download"
                             class={phone() ? 'w-full' : 'flex-1'}
@@ -1165,11 +1164,10 @@ export function SettingsPage() {
                   )
                 })}
               </View>
-              <ActionButton
+              <SoftButton
                 label={t('iconPack.openFolder')}
                 icon="folder"
                 class="self-start"
-                paddingClass="px-[30px]"
                 testID="settings-icon-pack-open-folder"
                 onPress={() => void revealIconPacks()}
               />

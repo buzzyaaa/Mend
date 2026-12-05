@@ -14,7 +14,7 @@ import { preferences } from '../lib/preferences'
 import { updatePromptOpen, updateTarget } from '../lib/state'
 
 import { Icon } from './Icon'
-import { ActionButton, IconButton, MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame } from './ui'
+import { MODAL_BACKDROP_CLASS, MODAL_CLASS, ModalFrame, SoftButton } from './ui'
 
 /** 更新确认弹窗：固定高度，Changelog 区域独立滚动，底部两个操作按钮。
  *  代码包已在本地校验通过（上次下载完没重启成功）时，标题下方提示
@@ -58,7 +58,7 @@ export function UpdateDialog() {
       style={{ width: 520, maxWidth: '92%', height: height() }}
     >
       <ModalFrame
-        class="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl"
+        class="flex h-full flex-col overflow-hidden rounded-xl border border-border shadow-xl"
         maxHeight={height()}
       >
         <View class="flex-row items-start gap-3 border-b border-border px-5 py-3">
@@ -69,9 +69,10 @@ export function UpdateDialog() {
             <Text class="text-sm font-semibold text-foreground">{title()}</Text>
             <Text class="text-[11px] text-muted-foreground">{t('update.notesTitle')}</Text>
           </View>
-          <IconButton
+          <SoftButton
             icon="close"
-            label={t('common.close')}
+            accessibilityLabel={t('common.close')}
+            tooltip={t('common.close')}
             testID="update-prompt-close"
             onPress={closeUpdatePrompt}
           />
@@ -118,11 +119,11 @@ export function UpdateDialog() {
 
         <View class="flex-row items-center gap-2 border-t border-border px-5 py-3">
           <View class="flex-1" />
-          <ActionButton label={t('common.cancel')} onPress={closeUpdatePrompt} />
-          <ActionButton
+          <SoftButton label={t('common.cancel')} onPress={closeUpdatePrompt} />
+          <SoftButton
             label={ready() ? t('update.installReady') : t('update.updateNow')}
             icon="download"
-            variant="primary"
+            tone="primary"
             testID="update-prompt-confirm"
             onPress={() => void startUpdate()}
           />

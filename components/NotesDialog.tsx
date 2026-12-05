@@ -14,11 +14,11 @@ import { t } from 'nsh/i18n'
 
 import { entryNotes, notesEditor, saveEntryNotes } from '../lib/state'
 import {
-  ActionButton,
-  IconButton,
   MODAL_BACKDROP_CLASS,
   MODAL_CLASS,
   ModalFrame,
+  SoftButton,
+  SOFT_FIELD_CLASS,
   TextField,
 } from './ui'
 
@@ -272,13 +272,18 @@ export function NotesDialog() {
         onCancel={close}
       >
         <ModalFrame
-          class="overflow-hidden rounded-xl border border-border bg-card shadow-xl"
+          class="overflow-hidden rounded-xl border border-border shadow-xl"
           maxHeight={Math.max(360, windowSize().height - 72)}
         >
           <View class="gap-3 p-4">
             <View class="flex-row items-center justify-between">
               <Text class="text-sm font-semibold text-foreground">{t('entry.editNotes')}</Text>
-              <IconButton icon="close" label={t('common.close')} onPress={close} />
+              <SoftButton
+                icon="close"
+                accessibilityLabel={t('common.close')}
+                tooltip={t('common.close')}
+                onPress={close}
+              />
             </View>
 
             {/* 两栏标题（在滚动区外，滚动时不跟着走）。 */}
@@ -299,7 +304,7 @@ export function NotesDialog() {
                   ref={(ref) => editorScroll.set(ref)}
                   onScroll={(event) => handleScroll('editor', event)}
                   bounces={false}
-                  class="rounded-md border border-input bg-background"
+                  class={`rounded-md ${SOFT_FIELD_CLASS}`}
                   style={{ height: PANE_HEIGHT }}
                   testID="notes-input"
                 >
@@ -358,7 +363,7 @@ export function NotesDialog() {
                   ref={(ref) => previewScroll.set(ref)}
                   onScroll={(event) => handleScroll('preview', event)}
                   bounces={false}
-                  class="rounded-md border border-input bg-background"
+                  class={`rounded-md ${SOFT_FIELD_CLASS}`}
                   style={{ height: PANE_HEIGHT }}
                   testID="notes-preview-scroll"
                 >
@@ -409,13 +414,8 @@ export function NotesDialog() {
             </View>
 
             <View class="flex-row justify-end gap-2 pt-1">
-              <ActionButton label={t('common.cancel')} variant="ghost" onPress={close} />
-              <ActionButton
-                label={t('common.save')}
-                variant="primary"
-                icon="check"
-                onPress={save}
-              />
+              <SoftButton label={t('common.cancel')} onPress={close} />
+              <SoftButton label={t('common.save')} tone="primary" icon="check" onPress={save} />
             </View>
           </View>
         </ModalFrame>
