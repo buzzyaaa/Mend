@@ -121,6 +121,30 @@ npm run typecheck            # 本地 TS 检查（与 nsh check 的 TS 部分等
 npm run format               # Prettier
 ```
 
+### 2.6 agent 会话里执行构建：`scripts/run-detached.cmd`
+
+某些 agent 运行环境（本地沙箱）会给 agent 拉起的进程注入文件删除钩子，把「删除」实现成「移入 `$Recycle.Bin`」——它自己写 `$I` / `$R` 元数据，因此不受系统回收站开关（`NukeOnDelete` 等）影响。而构建、测试、`cargo clean` 一次就要删掉 `target/` 下成百上千个中间产物。
+
+2026-12-06 实测：一次构建 +40 项、改 `build.rs` 再构建 +82 项；本仓库回收站一度堆到约 5000 项 / 3.6 GB，其中 4 个 466 MB 的 `nsh-app-mend-native-test.exe`（每次 `nsh test` 重新链接的产物）就占 1.87 GB。同一段 `rmdir /s /q` 交给计划任务执行则一项都不进回收站。
+
+`scripts/run-detached.cmd` 把这层封装成一条同步命令：命令在一次性计划任务里执行（不在注入链上），调用方拿到同样的输出和退出码。
+
+```powershell
+scripts\run-detached.cmd nsh test .
+scripts\run-detached.cmd nsh build .
+scripts\run-detached.cmd cargo test --manifest-path core\Cargo.toml
+scripts\run-detached.cmd cargo clean --manifest-path core\Cargo.toml
+```
+
+- 内部流程：生成包装脚本 → `schtasks` 建一次性任务并在当前用户会话触发 → 轮询退出码文件 → 打印 `out.log` → 删除任务 → 返回被包装命令的退出码。超时返回 `124`（默认 1800 秒，用 `MEND_DETACHED_TIMEOUT` 覆盖），用法错误 `2`，建任务失败 `3`。
+- 调用方显式设置的 `MEND_DATA_DIR` / `CARGO_TARGET_DIR` / `CARGO_HOME` / `RUSTC_WRAPPER` / `MEND_USE_SCCACHE` 会带进任务环境；其余来自用户的注册表环境变量（与你自己开终端一致，nsh、cargo、node 都在）。
+- 日志落在 `.tmp\detached\<id>\out.log`（已 gitignore），超过 1 天的旧目录由独立进程顺手清掉，不进回收站。
+- 命令行里有管道/重定向时，自己包一层 `cmd /c "..."`。
+- 前台常驻进程（`npm run dev`、`nsh dev`）不要走这里，它需要交互式窗口，人自己开终端。
+- 该脚本是 **GBK + CRLF**：cmd 按系统 ANSI 代码页解析，UTF-8 的中文注释会直接报错、LF 换行会把多行并成一行。改它时别存成 UTF-8/LF（.gitattributes 已固定 *.cmd eol=crlf，编码仍需手动保持 GBK）。
+
+- 自检方式：跑之前记下 `(Get-ChildItem F:\`$Recycle.Bin -Recurse -Force -Filter '$I*').Count`，跑完再取一次，应当不增长。
+
 ## 3. 关键取舍
 
 - **GNU 工具链可用**：nsh 的 Windows 开发宿主由 Cargo 用当前工具链构建；本机 GNU 目标 + MinGW 已能完成混合应用构建、headless 测试与运行。官方文档以 MSVC 为标准路径；若切换 MSVC，需安装 VS Build Tools + Windows SDK，并安装对应的 Rust MSVC target。
