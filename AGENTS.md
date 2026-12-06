@@ -40,7 +40,7 @@
 
 ## 4. 工作约定
 
-- 分支：`main` 保护；功能 `feat/xxx`，修复 `fix/xxx`。
+- 分支：**所有改动直接提交 `main`**，不再开功能分支、不走 PR（2026-12-06 起的约定）。`main` 上有 ruleset 保护（禁删除、禁强推、合并需三项 CI 检查通过），仓库管理员保留 `always` 绕行，所以直推可行；只有需要跑完整 CI 验证时，才临时开分支 + PR。历史遗留的 `feat/*`、`fix/*` 分支与 PR 已清理，不要新建同名分支。
 - 提交：Conventional Commits（`feat:` / `fix:` / `docs:` / `chore:` …）。
 - TSX：严格 TypeScript；原生 DTO 以 `.nsh/types/mend/native.d.ts` 为准，UI 侧类型从 `mend/native` re-export，避免漂移。
 - Rust：`core` 不依赖 nsh/GUI；`native` 只做 DTO、路径、文件/备份编排与模块导出；业务规则优先留在 `core`。
