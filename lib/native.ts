@@ -236,6 +236,32 @@ export function stagePackageForLaunch(): boolean {
   return Vault.stagePackageForLaunch()
 }
 
+/** 本地日期 `YYYY-MM-DD`：日志按天分文件，文件名一眼能看出是哪天。 */
+function logDate(): string {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** 追加一行诊断日志（格式由 lib/log 负责）。日志失败一律吞掉，绝不影响业务。 */
+export function writeLog(line: string): void {
+  try {
+    Vault.writeLog(logDate(), line)
+  } catch {
+    // 数据目录尚未就绪 / 磁盘不可写时静默丢弃：日志是诊断设施，不是业务前置条件。
+  }
+}
+
+/** 当天诊断日志的绝对路径（用于界面提示）。 */
+export function logFilePath(): string {
+  return Vault.logFilePath(logDate())
+}
+
+/** 用系统默认文本程序打开当天的诊断日志。 */
+export function openLogFile(): Promise<void> {
+  return Vault.openLogFile(logDate())
+}
+
 /** 条目网址对应的缓存站点图标（`data:` URI）；没有时为空串。
  *  同步、不联网：图标由原生侧的 `fetchSiteIcons` 抓回并缓存进库。 */
 export function siteIcon(url: string): string {

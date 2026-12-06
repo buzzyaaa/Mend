@@ -17,6 +17,7 @@ import { t } from 'nsh/i18n'
 import { runningPackage, shellInfo } from 'nsh/updater'
 
 import { errorText } from '../lib/errors'
+import { logInfo } from '../lib/log'
 import { PANEL_METRICS } from '../lib/panel-metrics'
 import {
   downloadIconPack,
@@ -154,6 +155,16 @@ const CONTROL_WIDTH_CLASS = 'w-[240px]'
 /** 设置页：占据主内容区，由应用导航进入/离开。
  *  ≥1000 是「子导航 + 锚点滚动内容」；更窄的窗口与移动端单页滚动，无快速导航。 */
 export function SettingsPage() {
+  /** 「关于」里的诊断日志入口：用系统默认文本程序打开，失败给出可读提示。 */
+  async function openLog(): Promise<void> {
+    logInfo('app', 'open diagnostics log')
+    try {
+      await native.openLogFile()
+    } catch (error) {
+      showError(error, t('about.openLog'))
+    }
+  }
+
   const oldPassword = signal('')
   const newPassword = signal('')
   const confirmPassword = signal('')
@@ -1204,6 +1215,13 @@ export function SettingsPage() {
                     </View>
                   )}
                 </Each>
+                <SoftButton
+                  label={t('about.openLog')}
+                  icon="clipboard-list"
+                  testID="about-open-log"
+                  onPress={() => void openLog()}
+                />
+                <Text class="text-[11px] text-muted-foreground">{t('about.logHint')}</Text>
               </View>
               <View class="gap-1.5 border-t border-border pt-3">
                 <Text class="text-xs font-semibold text-foreground">

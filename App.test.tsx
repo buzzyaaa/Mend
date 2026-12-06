@@ -565,6 +565,7 @@ test('truncated cells reveal full text on hover and copy full values', async () 
 // 主题改成卡片选择（三张卡都可点），两者都通过 testID 稳定定位。
 test('bottom rail has offline shortcut with confirmation, and theme uses cards', async () => {
   let openedUrl: string | null = null
+  let logOpened = false
   const app = await open('./App.tsx', {
     platform: 'windows',
     modules: {
@@ -572,6 +573,12 @@ test('bottom rail has offline shortcut with confirmation, and theme uses cards',
         openUrl: (url: string) => {
           openedUrl = url
           return { opened: true }
+        },
+      },
+      'mend/native': {
+        'Vault.openLogFile': (date: string) => {
+          expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+          logOpened = true
         },
       },
     },
@@ -623,6 +630,13 @@ test('bottom rail has offline shortcut with confirmation, and theme uses cards',
   await app.press('id:about-link-cnb')
   await app.wait(100)
   expect(openedUrl).toBe('https://cnb.cool/smybxg/Mend')
+
+  // 「关于」卡里的诊断日志入口：点击交给 native 用系统文本程序打开。
+  expect(app.shows('id:about-open-log')).toBe(true)
+  expect(app.texts()).toContain('Open log file')
+  await app.press('id:about-open-log')
+  await app.wait(100)
+  expect(logOpened).toBe(true)
 
   await app.press('id:nav-lock')
   await app.waitFor('label:Master password')
