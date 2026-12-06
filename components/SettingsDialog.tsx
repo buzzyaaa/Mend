@@ -155,11 +155,11 @@ const CONTROL_WIDTH_CLASS = 'w-[240px]'
 /** 设置页：占据主内容区，由应用导航进入/离开。
  *  ≥1000 是「子导航 + 锚点滚动内容」；更窄的窗口与移动端单页滚动，无快速导航。 */
 export function SettingsPage() {
-  /** 「关于」里的诊断日志入口：用系统默认文本程序打开，失败给出可读提示。 */
+  /** 「关于」里的诊断日志入口：在系统文件管理器中打开日志目录，失败给出可读提示。 */
   async function openLog(): Promise<void> {
-    logInfo('app', 'open diagnostics log')
+    logInfo('app', 'open diagnostics log directory')
     try {
-      await native.openLogFile()
+      await native.openLogsDir()
     } catch (error) {
       showError(error, t('about.openLog'))
     }
@@ -1217,7 +1217,8 @@ export function SettingsPage() {
                 </Each>
                 <SoftButton
                   label={t('about.openLog')}
-                  icon="clipboard-list"
+                  icon="folder"
+                  class="self-start"
                   testID="about-open-log"
                   onPress={() => void openLog()}
                 />

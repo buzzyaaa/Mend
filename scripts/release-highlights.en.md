@@ -1,3 +1,2 @@
-- **Dated diagnostic logs**: update checks, download retries, package staging, installs and the launch watchdog now write to one Markdown file per day. Settings → About gains an Open Log File action, so you can read today's log or forward it when reporting a problem. Logs never contain passwords or note contents.
-- **Fixed a failed restart after in-app updates**: the updater reported "nothing is downloaded" even though the package had already been handed to the launcher, which broke the update flow. Fixed.
+- **Log entry now opens the folder**: Settings → About's "Open Log File" is now "Open Log Folder" and opens the data directory's `logs` folder in your file manager (created if missing), so you can browse every dated log at once. The button is sized to its content instead of stretching across the card.
 - **Native changes in this release**: full installers only; no OTA code package is published.

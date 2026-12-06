@@ -257,9 +257,9 @@ export function logFilePath(): string {
   return Vault.logFilePath(logDate())
 }
 
-/** 用系统默认文本程序打开当天的诊断日志。 */
-export function openLogFile(): Promise<void> {
-  return Vault.openLogFile(logDate())
+/** 在系统文件管理器中打开诊断日志目录。 */
+export function openLogsDir(): Promise<void> {
+  return Vault.openLogsDir()
 }
 
 /** 条目网址对应的缓存站点图标（`data:` URI）；没有时为空串。

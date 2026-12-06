@@ -576,8 +576,7 @@ test('bottom rail has offline shortcut with confirmation, and theme uses cards',
         },
       },
       'mend/native': {
-        'Vault.openLogFile': (date: string) => {
-          expect(date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+        'Vault.openLogsDir': () => {
           logOpened = true
         },
       },
@@ -631,9 +630,9 @@ test('bottom rail has offline shortcut with confirmation, and theme uses cards',
   await app.wait(100)
   expect(openedUrl).toBe('https://cnb.cool/smybxg/Mend')
 
-  // 「关于」卡里的诊断日志入口：点击交给 native 用系统文本程序打开。
+  // 「关于」卡里的诊断日志入口：点击交给 native 在系统文件管理器中打开日志目录。
   expect(app.shows('id:about-open-log')).toBe(true)
-  expect(app.texts()).toContain('Open log file')
+  expect(app.texts()).toContain('Open log folder')
   await app.press('id:about-open-log')
   await app.wait(100)
   expect(logOpened).toBe(true)

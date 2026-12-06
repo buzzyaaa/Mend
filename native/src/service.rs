@@ -846,29 +846,28 @@ pub fn log_file_path(date: String) -> Result<String, String> {
         .to_string())
 }
 
-/// 用系统默认文本程序打开日志：和 `reveal_vault_file` 一样优先自己起进程，
-/// 避开 nsh 文件请求通道在部分 Windows 环境里的完整性级别/storage.json 问题。
-pub async fn open_log_file(date: String) -> Result<(), String> {
-    if !valid_log_date(&date) {
-        return Err(invalid_log_date());
-    }
-    let data_dir = {
+/// 在系统文件管理器里打开日志目录（目录不存在时先建出来）。
+/// 和 `reveal_icon_packs_dir` 一样优先自己起进程，避开 nsh 文件请求通道
+/// 在部分 Windows 环境里的完整性级别/storage.json 问题。
+pub async fn open_logs_dir() -> Result<(), String> {
+    let dir = {
         let backend = backend()?;
-        backend.data_dir.clone()
+        native_path(&backend.data_dir.join(LOG_DIR))
     };
-    if data_dir.as_os_str().is_empty() {
-        return Err(coded("log", "日志目录尚未就绪"));
+    if !dir.exists() {
+        fs::create_dir_all(&dir).map_err(|err| {
+            coded(
+                "log",
+                format!("创建日志目录失败 ({err}): {}", dir.display()),
+            )
+        })?;
     }
-    let path = native_path(&log_path_for(&data_dir, &date));
-    if !path.is_file() {
-        append_log_in(&data_dir, &date, "")?;
-    }
-    if spawn_opener(&path).is_ok() {
+    if spawn_opener(&dir).is_ok() {
         return Ok(());
     }
-    open_path(&path)
+    open_path(&dir)
         .await
-        .map_err(|err| coded("log", format!("打开日志文件失败: {err}")))
+        .map_err(|err| coded("log", format!("打开日志目录失败: {err}")))
 }
 
 // ---------------------------------------------------------------------------

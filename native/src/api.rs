@@ -352,8 +352,8 @@ impl Vault {
         service::log_file_path(date)
     }
 
-    /// Open `date`'s diagnostics log in the system's default text editor.
-    pub async fn open_log_file(date: String) -> Result<(), String> {
-        service::open_log_file(date).await
+    /// Open the diagnostics log directory in the system's file manager.
+    pub async fn open_logs_dir() -> Result<(), String> {
+        service::open_logs_dir().await
     }
 }
