@@ -1,4 +1,3 @@
-- **Unified translucent controls**: buttons, text fields, selects, tabs and switches now share one semi-transparent theme — primary-tinted active states, soft primary hover, and automatic adaptation to light/dark mode.
-- **Thicker frosted dialogs**: dialog backgrounds use a stronger blur and higher opacity, so text behind a dialog no longer shows through while the glass edges and highlight remain.
-- **Tidier category list**: category icons now sit flush left with the built-in buckets; the hover drag grip and its placeholder are gone, while drag-to-reorder still works. The New Group button drops its dashed outline and uses the shared button style.
-- **No native changes**: an OTA code package is published alongside the full installers.
+- **Dated diagnostic logs**: update checks, download retries, package staging, installs and the launch watchdog now write to one Markdown file per day. Settings → About gains an Open Log File action, so you can read today's log or forward it when reporting a problem. Logs never contain passwords or note contents.
+- **Fixed a failed restart after in-app updates**: the updater reported "nothing is downloaded" even though the package had already been handed to the launcher, which broke the update flow. Fixed.
+- **Native changes in this release**: full installers only; no OTA code package is published.
