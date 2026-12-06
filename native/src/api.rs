@@ -333,9 +333,27 @@ impl Vault {
     }
 
     /// Hand the verified OTA package to the launcher's own updates directory
-    /// before `restartToPackage()`. nsh 0.7.2 reads packages from the system
+    /// before the app restarts. nsh 0.7.2 reads packages from the system
     /// support directory while the updater writes to the app's custom dataDir.
     pub fn stage_package_for_launch() -> Result<bool, String> {
         service::stage_package_for_launch()
+    }
+
+    /// Append one preformatted line to the Markdown diagnostics log for `date`
+    /// (`logs/log-YYYY-MM-DD.md`) in the app data directory. The line is
+    /// formatted by `lib/log` and must contain only metadata — never passwords,
+    /// keys or notes text.
+    pub fn write_log(date: String, line: String) -> Result<(), String> {
+        service::write_log(date, line)
+    }
+
+    /// Absolute path of `date`'s diagnostics log, for display in Settings → About.
+    pub fn log_file_path(date: String) -> Result<String, String> {
+        service::log_file_path(date)
+    }
+
+    /// Open `date`'s diagnostics log in the system's default text editor.
+    pub async fn open_log_file(date: String) -> Result<(), String> {
+        service::open_log_file(date).await
     }
 }

@@ -1,4 +1,5 @@
 import { appInfo, signal } from 'nsh'
+import { Application } from 'nsh/desktop'
 import { t } from 'nsh/i18n'
 import {
   checkForPackage,
@@ -6,7 +7,6 @@ import {
   downloadPackage,
   downloadUpdate,
   installAndRestart,
-  restartToPackage,
   runningPackage,
   shellInfo,
   type AppUpdate,
@@ -14,6 +14,7 @@ import {
 } from 'nsh/updater'
 
 import { formatBytes } from './format'
+import { logError, logInfo, logWarn } from './log'
 import * as native from './native'
 import {
   clearPackageReadyInstall,
@@ -57,9 +58,9 @@ export const updatePackageReady = signal(false)
 /** 下载失败自动重试的次数（每次都从头下载：运行时的更新器不支持断点续传，
  *  中断的半成品文件会被它删除；自动重试至少免去用户手动点重来）。 */
 const DOWNLOAD_ATTEMPTS = 3
-/** 进入安装阶段后允许的最长等待：`installAndRestart`/`restartToPackage`
- *  成功路径的 promise 永不 resolve（进程要退出），若安装或重启在系统层
- *  卡住，没有这个看门狗 UI 就永远停在「安装中」。 */
+/** 进入安装阶段后允许的最长等待：`installAndRestart` 的成功路径 promise
+ *  永不 resolve（进程要退出），`Application.restart()` 也不返回；若安装或
+ *  重启在系统层卡住，没有这个看门狗 UI 就永远停在「安装中」。 */
 const INSTALL_WATCHDOG_MS = 45_000
 /** 启动后不立即请求更新：等用户连续 3 分钟没有操作再检查。
  *  应用回到前台会重置空闲计时，避免用户切回来时被弹窗打断。 */
@@ -204,11 +205,16 @@ export async function checkForUpdates(): Promise<void> {
     const found = await checkForPackage()
     const packageUpdate = packageAllowed(found) ? found : null
     if (packageUpdate) {
+      logInfo(
+        'update',
+        `package available version=${packageUpdate.version} build=${packageUpdate.build}`,
+      )
       updatePackage.set(packageUpdate)
     } else {
       const app = await checkForUpdate()
       updateApp.set(app)
       if (!app) {
+        logInfo('update', 'manual check: up to date')
         updateUpToDate.set(true)
         toast(t('update.upToDate'), 'info')
         // 确认已最新：待更新记录与「已装过旧包」的防循环标记都可以清了。
@@ -222,6 +228,7 @@ export async function checkForUpdates(): Promise<void> {
       }
     }
   } catch (error) {
+    logError('update', `manual check failed: ${messageOf(error)}`)
     updateError.set(t('update.failed', { message: messageOf(error) }))
   } finally {
     updateBusy.set(false)
@@ -301,8 +308,9 @@ export async function checkForUpdatesOnStartup(): Promise<void> {
       clearPendingUpdate()
       clearPackageReadyInstall()
     }
-  } catch {
-    // 启动检查失败静默：不弹 toast、不阻断启动。
+  } catch (error) {
+    // 启动检查失败静默：不弹 toast、不阻断启动，但落盘供「设置-关于」排查。
+    logError('update', `startup check failed: ${messageOf(error)}`)
     return
   }
   if (target) openUpdatePrompt(target)
@@ -334,6 +342,7 @@ export async function startUpdate(): Promise<void> {
   const installReady =
     packageUpdate !== null && updatePackageReady() && preferences().packageReadyInstallTs === 0
 
+  logInfo('update', `start target=${target} readyPackage=${installReady}`)
   updateRunning.set(true)
   updateStage.set('download')
   updateBusy.set(true)
@@ -346,8 +355,8 @@ export async function startUpdate(): Promise<void> {
     updateProgress.set(progressOf(event.received, event.total))
   }
 
-  // 安装阶段看门狗：installAndRestart / restartToPackage 成功路径的 promise
-  // 永不 resolve（进程退出），安装或重启被系统卡住时只能靠它把 UI 救回来。
+  // 安装阶段看门狗：installAndRestart 成功路径的 promise 永不 resolve（进程退出），
+  // Application.restart() 也不返回；安装或重启被系统卡住时只能靠它把 UI 救回来。
   let watchdog: ReturnType<typeof setTimeout> | null = null
   const clearWatchdog = () => {
     if (watchdog) {
@@ -364,7 +373,9 @@ export async function startUpdate(): Promise<void> {
       updateProgress.set(100)
     } else {
       // 下载失败自动重试：运行时失败时会清掉半成品文件，每次重试从零开始。
+      let attempts = 0
       for (let attempt = 1; ; attempt++) {
+        attempts = attempt
         try {
           updateProgress.set(0)
           if (packageUpdate) {
@@ -374,9 +385,11 @@ export async function startUpdate(): Promise<void> {
           }
           break
         } catch (error) {
+          logWarn('update', `download attempt ${attempt} failed: ${messageOf(error)}`)
           if (attempt >= DOWNLOAD_ATTEMPTS) throw error
         }
       }
+      logInfo('update', `download completed after ${attempts} attempt(s)`)
       // 下载已完成、接下来可能重启失败（卡住或用户手动关闭）：记下版本，
       // 下次启动跳过检查频率节流，立即重新弹窗把更新续上。
       markPendingUpdate(packageUpdate ? packageUpdate.version : (appUpdate as AppUpdate).version)
@@ -385,6 +398,7 @@ export async function startUpdate(): Promise<void> {
     updateStage.set('install')
     watchdog = setTimeout(() => {
       if (!updateRunning()) return
+      logError('update', `install watchdog timed out after ${INSTALL_WATCHDOG_MS}ms`)
       const message = t('update.installStuck')
       updateError.set(message)
       toast(message, 'error')
@@ -392,18 +406,26 @@ export async function startUpdate(): Promise<void> {
       updateBusy.set(false)
       updateStage.set('download')
     }, INSTALL_WATCHDOG_MS)
+    logInfo('update', `installing target=${target}`)
     if (packageUpdate) {
       // nsh 0.7.2 的 updater 写 dataDir/updates，启动器却从系统支持目录读。
       // 投递失败就不重启，避免又回到「重启后仍是旧代码、再弹同一个框」。
-      if (!native.stagePackageForLaunch()) {
+      const staged = native.stagePackageForLaunch()
+      logInfo('update', `package staged=${staged}`)
+      if (!staged) {
         throw new Error(t('update.stageFailed'))
       }
-      await restartToPackage()
+      // 不能再调 restartToPackage()：它在重启前检查 dataDir/updates/next.nshpkg，
+      // 而上面的投递已经把该文件移进了启动器目录，必然报「nothing is downloaded」。
+      // 包已在启动器目录就位，直接重启，由启动器在下次启动时应用它。
+      Application.restart()
+      logInfo('update', 'restart requested via Application.restart()')
     } else if (appUpdate) {
       await installAndRestart()
     }
     // 成功路径不会走到这里：应用随重启退出，promise 永不 resolve。
   } catch (error) {
+    logError('update', `failed target=${target} stage=${updateStage()} detail=${messageOf(error)}`)
     const message = t('update.failed', { message: messageOf(error) })
     updateError.set(message)
     toast(message, 'error')

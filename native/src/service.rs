@@ -691,6 +691,187 @@ fn join_error(err: impl std::fmt::Display) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// 诊断日志（用户可读、可编辑的 Markdown 文件）
+// ---------------------------------------------------------------------------
+
+/// 行由 TSX 侧格式化好后传入：原生层只负责落盘和清理，不接触任何业务字段，
+/// 更不会把密码、密钥、备注明文写进来（见 AGENTS.md 的日志红线）。
+const LOG_DIR: &str = "logs";
+/// 文件名形如 `log-2026-12-06.md`：日期由 TSX 侧提供，原生层不需要时间库。
+const LOG_PREFIX: &str = "log-";
+const LOG_SUFFIX: &str = ".md";
+/// 新建或轮转后的文件先写标题：Markdown 编辑器里直接可读可编辑。
+const LOG_HEADER: &str = "# Mend 诊断日志\n\n";
+/// 单个文件超过 1 MiB 就轮转：避免编辑器打开卡顿，也让占用有明确上限。
+const LOG_MAX_BYTES: u64 = 1024 * 1024;
+/// 同一天轮转文件保留份数（log-YYYY-MM-DD-1.md … -3.md），连同主文件最多 4 个。
+const LOG_KEEP_ROTATED: usize = 3;
+/// 超过这个天数的日志文件在下次写入时删掉。
+const LOG_RETENTION_DAYS: u64 = 30;
+
+/// `YYYY-MM-DD` 校验，同时挡住日期参数里夹带路径分隔符。
+fn valid_date_bytes(bytes: &[u8]) -> bool {
+    bytes.len() >= 10
+        && bytes[0..4].iter().all(u8::is_ascii_digit)
+        && bytes[4] == b'-'
+        && bytes[5..7].iter().all(u8::is_ascii_digit)
+        && bytes[7] == b'-'
+        && bytes[8..10].iter().all(u8::is_ascii_digit)
+}
+
+fn valid_log_date(date: &str) -> bool {
+    date.len() == 10 && valid_date_bytes(date.as_bytes())
+}
+
+fn dated_log_path(log_dir: &Path, date: &str) -> PathBuf {
+    log_dir.join(format!("{LOG_PREFIX}{date}{LOG_SUFFIX}"))
+}
+
+fn log_path_for(dir: &Path, date: &str) -> PathBuf {
+    dated_log_path(&dir.join(LOG_DIR), date)
+}
+
+fn rotated_log_path(log_dir: &Path, date: &str, index: usize) -> PathBuf {
+    log_dir.join(format!("{LOG_PREFIX}{date}-{index}{LOG_SUFFIX}"))
+}
+
+/// log-YYYY-MM-DD.md → log-YYYY-MM-DD-1.md → … → -3.md（最老的丢弃）。
+fn rotate_logs_in(log_dir: &Path, date: &str) -> Result<(), String> {
+    let _ = fs::remove_file(rotated_log_path(log_dir, date, LOG_KEEP_ROTATED));
+    for index in (1..LOG_KEEP_ROTATED).rev() {
+        let from = rotated_log_path(log_dir, date, index);
+        if from.exists() {
+            let _ = fs::rename(from, rotated_log_path(log_dir, date, index + 1));
+        }
+    }
+    fs::rename(dated_log_path(log_dir, date), rotated_log_path(log_dir, date, 1))
+        .map_err(|err| coded("log", format!("轮转日志文件失败: {err}")))
+}
+
+/// 文件名是否属于本模块的日志（别把用户自己放进 logs 目录的文件删掉）。
+fn is_log_file_name(name: &str) -> bool {
+    let Some(rest) = name
+        .strip_prefix(LOG_PREFIX)
+        .and_then(|rest| rest.strip_suffix(LOG_SUFFIX))
+    else {
+        return false;
+    };
+    let bytes = rest.as_bytes();
+    if bytes.len() < 10 || !valid_date_bytes(bytes) {
+        return false;
+    }
+    bytes.len() == 10
+        || (bytes[10] == b'-' && bytes.len() > 11 && bytes[11..].iter().all(u8::is_ascii_digit))
+}
+
+/// 清理过期日志：`now` 由调用方传入，单测可以直接传未来时间验证而不改文件时间戳。
+/// 清理失败一律静默——诊断设施不能反过来影响业务。
+fn cleanup_logs_in(log_dir: &Path, now: SystemTime) {
+    let Ok(entries) = fs::read_dir(log_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if !is_log_file_name(&entry.file_name().to_string_lossy()) {
+            continue;
+        }
+        let Ok(modified) = entry.metadata().and_then(|meta| meta.modified()) else {
+            continue;
+        };
+        if let Ok(age) = now.duration_since(modified) {
+            if age.as_secs() > LOG_RETENTION_DAYS * 86_400 {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
+/// 追加一行日志；只依赖传入目录，便于单测。调用方传进来的行已含末尾换行。
+fn append_log_in(dir: &Path, date: &str, line: &str) -> Result<(), String> {
+    let log_dir = dir.join(LOG_DIR);
+    fs::create_dir_all(&log_dir)
+        .map_err(|err| coded("log", format!("创建日志目录失败 ({err}): {}", log_dir.display())))?;
+    let path = dated_log_path(&log_dir, date);
+    let mut needs_header = !path.is_file();
+    if let Ok(meta) = fs::metadata(&path) {
+        if meta.len().saturating_add(line.len() as u64) > LOG_MAX_BYTES {
+            rotate_logs_in(&log_dir, date)?;
+            needs_header = true;
+        }
+    }
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|err| coded("log", format!("打开日志文件失败 ({err}): {}", path.display())))?;
+    if needs_header {
+        file.write_all(LOG_HEADER.as_bytes())
+            .map_err(|err| coded("log", format!("写入日志标题失败: {err}")))?;
+    }
+    file.write_all(line.as_bytes())
+        .map_err(|err| coded("log", format!("写入日志失败: {err}")))?;
+    cleanup_logs_in(&log_dir, SystemTime::now());
+    Ok(())
+}
+
+fn invalid_log_date() -> String {
+    coded("log", "日志日期格式无效")
+}
+
+/// TSX 侧的统一日志入口。日志未初始化（数据目录尚未就绪）时静默丢弃。
+pub fn write_log(date: String, line: String) -> Result<(), String> {
+    if !valid_log_date(&date) {
+        return Err(invalid_log_date());
+    }
+    let dir = {
+        let backend = backend()?;
+        backend.data_dir.clone()
+    };
+    if dir.as_os_str().is_empty() {
+        return Ok(());
+    }
+    append_log_in(&dir, &date, &line)
+}
+
+/// 指定日期日志文件的完整路径（原生分隔符，便于界面上直接展示）。
+pub fn log_file_path(date: String) -> Result<String, String> {
+    if !valid_log_date(&date) {
+        return Err(invalid_log_date());
+    }
+    let backend = backend()?;
+    if backend.data_dir.as_os_str().is_empty() {
+        return Err(coded("log", "日志目录尚未就绪"));
+    }
+    Ok(native_path(&log_path_for(&backend.data_dir, &date))
+        .display()
+        .to_string())
+}
+
+/// 用系统默认文本程序打开日志：和 `reveal_vault_file` 一样优先自己起进程，
+/// 避开 nsh 文件请求通道在部分 Windows 环境里的完整性级别/storage.json 问题。
+pub async fn open_log_file(date: String) -> Result<(), String> {
+    if !valid_log_date(&date) {
+        return Err(invalid_log_date());
+    }
+    let data_dir = {
+        let backend = backend()?;
+        backend.data_dir.clone()
+    };
+    if data_dir.as_os_str().is_empty() {
+        return Err(coded("log", "日志目录尚未就绪"));
+    }
+    let path = native_path(&log_path_for(&data_dir, &date));
+    if !path.is_file() {
+        append_log_in(&data_dir, &date, "")?;
+    }
+    if spawn_opener(&path).is_ok() {
+        return Ok(());
+    }
+    open_path(&path)
+        .await
+        .map_err(|err| coded("log", format!("打开日志文件失败: {err}")))
+}
+
+// ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
 
@@ -1202,8 +1383,7 @@ pub fn unlock_with_device_key_sync() -> Result<VaultStatus, String> {
 /// 运行时更新器的暂存目录名与「下载完成并通过校验」的代码包文件名
 /// （`nsh-core` 的 updater 模块）：`downloadPackage` 校验通过后把
 /// `next.nshpkg.part` 重命名为 `next.nshpkg`，应用的启动器在下次启动时
-/// 运行它，`restartToPackage` 则立即重启进这个包。两个名字必须与运行时
-/// 保持一致，这里只读不改。
+/// 运行它。两个名字必须与运行时保持一致，这里只读不改。
 const UPDATES_DIR: &str = "updates";
 const NEXT_PACKAGE_FILE: &str = "next.nshpkg";
 
@@ -1300,7 +1480,7 @@ fn stage_package_for_launch_in(data_dir: &Path, support_dir: &Path) -> Result<bo
     Ok(true)
 }
 
-/// `restartToPackage()` 前调用；隔离数据目录（开发/headless）不碰整机共享位置。
+/// 应用重启前调用；隔离数据目录（开发/headless）不碰整机共享位置。
 pub fn stage_package_for_launch() -> Result<bool, String> {
     if isolated() {
         return Ok(false);
@@ -2790,6 +2970,57 @@ mod tests {
             notes: "# hello".into(),
             favorite: false,
         }
+    }
+
+    #[test]
+    fn diagnostic_log_appends_rotates_and_expires() {
+        let base = std::env::temp_dir().join(format!("mend-log-{}", Uuid::new_v4()));
+        let data = base.join("data");
+        let log_dir = data.join(LOG_DIR);
+        let date = "2026-01-01";
+        let path = dated_log_path(&log_dir, date);
+
+        append_log_in(&data, date, "- 2026-01-01 00:00:00 [INFO] [test] first line\n").unwrap();
+        append_log_in(&data, date, "- 2026-01-01 00:00:01 [ERROR] [test] second line\n").unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with(LOG_HEADER));
+        assert!(text.contains("first line"));
+        assert!(text.contains("second line"));
+
+        // 把当前文件填满后再写一行：触发轮转，旧内容进 log-2026-01-01-1.md。
+        fs::write(&path, vec![b'x'; LOG_MAX_BYTES as usize]).unwrap();
+        append_log_in(&data, date, "- 2026-01-01 00:00:02 [ERROR] [test] after rotate\n").unwrap();
+        let rotated = rotated_log_path(&log_dir, date, 1);
+        assert!(rotated.exists());
+        assert!(fs::read_to_string(&path).unwrap().contains("after rotate"));
+
+        // 换一天写：新文件按日期命名，与旧文件并存。
+        append_log_in(
+            &data,
+            "2026-01-02",
+            "- 2026-01-02 00:00:00 [INFO] [test] next day\n",
+        )
+        .unwrap();
+        let next_day = dated_log_path(&log_dir, "2026-01-02");
+        assert!(fs::read_to_string(&next_day).unwrap().contains("next day"));
+        assert!(valid_log_date(date));
+        assert!(!valid_log_date("../2026-01-01"));
+
+        // 用户自己放进 logs 目录的文件不能被清理误伤。
+        let keep = log_dir.join("notes.txt");
+        fs::write(&keep, b"keep me").unwrap();
+
+        // 传未来时间模拟 31 天过期：日志文件全删，用户文件保留。
+        cleanup_logs_in(
+            &log_dir,
+            SystemTime::now() + std::time::Duration::from_secs(31 * 86_400),
+        );
+        assert!(!path.exists());
+        assert!(!rotated.exists());
+        assert!(!next_day.exists());
+        assert!(keep.exists());
+
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
