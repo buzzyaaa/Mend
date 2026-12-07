@@ -17,6 +17,12 @@ import {
 
 type NshNode = ReturnType<typeof View>
 
+/** 卡片视图的玻璃配色：主色系浅蓝半透明面，随主题 token 自动切日夜。 */
+const CARD_GLASS_CLASS =
+  'border border-primary/15 bg-accent/40 shadow-sm transition-colors hover:bg-accent/60'
+/** 卡片内嵌的字段区 / 备注区：比卡片面更透一层的白底，形成浅浅的内衬。 */
+const CARD_INSET_CLASS = 'bg-card/40'
+
 /** 卡片视图按窗口宽度自适应列数，窄屏一列，宽屏最多四列。 */
 function cardColumns(): number {
   const width = windowSize().width
@@ -31,10 +37,7 @@ function EntryCard(props: { entry: () => EntrySummary }) {
   const category = () => categoryOf(entry())
 
   return (
-    <View
-      class="gap-2 rounded-xl border border-border bg-card p-3 shadow-sm"
-      accessibilityLabel={entry().title}
-    >
+    <View class={`gap-2 rounded-xl p-3 ${CARD_GLASS_CLASS}`} accessibilityLabel={entry().title}>
       <View class="flex-row items-start gap-2">
         <View class="min-w-0 flex-1">
           <EntryTitleCell entry={entry} category={category} card />
@@ -51,15 +54,15 @@ function EntryCard(props: { entry: () => EntrySummary }) {
         </Text>
       </If>
 
-      <View class="gap-1 rounded-lg bg-muted/30 px-2 py-2">
+      <View class={`gap-1 rounded-lg px-2 py-2 ${CARD_INSET_CLASS}`}>
         <EntryFieldPair rows={() => credentialsRows(entry())} card />
         <EntryFieldPair rows={() => contactRows(entry())} card />
       </View>
 
-      <View class="gap-2 border-t border-border pt-2">
+      <View class="gap-2 border-t border-primary/15 pt-2">
         {/* 备注独占横线下方一块区域，最多 5 行；空备注完全不渲染，一点占位都不留。 */}
         <If when={Boolean(entryNotes()[entry().id]?.trim())}>
-          <View class="rounded-md bg-muted/30 px-2 py-2" testID="card-notes">
+          <View class={`rounded-md px-2 py-2 ${CARD_INSET_CLASS}`} testID="card-notes">
             <EntryNotesCell entry={entry} card />
           </View>
         </If>

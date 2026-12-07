@@ -34,7 +34,7 @@ function BucketRow(props: { id: string; label: string; icon: IconName; onNavigat
     <View
       class={
         'h-9 flex-row items-center gap-2.5 rounded-lg px-2.5 ' +
-        (active() ? 'bg-accent ' : 'hover:bg-secondary ')
+        (active() ? 'bg-accent ' : 'hover:bg-secondary cursor-pointer ')
       }
       onPress={() => {
         selectBucket(props.id)
@@ -256,36 +256,42 @@ export function Sidebar(props: { onNavigate?: () => void; compact?: boolean }) {
 
   // 桌面三列里的分类面板与左侧胶囊导航共用尺寸令牌：四边留白 + 圆角 + 玻璃材质。
   // 手机上它嵌在弹窗 ModalFrame 里，弹窗已有自己的边距，这里保持实底贴边。
+  //
+  // 滚动区只包住「我的分组」列表：标题、系统分类、分组标题固定在上边，
+  // 「新建分组」固定在下边。分组再多也只在中间这段里滚，头尾不会跟着跑。
   const body = (
-    <Scroll class="flex-1" contentClass="gap-1 p-3">
-      {/* 分类管理标题居中；新增分类只保留下方的主按钮，避免重复入口。 */}
-      <View class="flex-row items-center justify-center px-1 pb-1 pt-1">
-        <Text class="text-sm font-semibold text-foreground">{t('nav.categoryManage')}</Text>
+    <View class="h-full min-h-0 w-full flex-col">
+      {/* 固定头部：分类管理标题 + 四个系统分类 + 我的分组标题。 */}
+      <View class="shrink-0 gap-1 px-3 pt-3">
+        <View class="flex-row items-center justify-center px-1 pb-1 pt-1">
+          <Text class="text-sm font-semibold text-foreground">{t('nav.categoryManage')}</Text>
+        </View>
+
+        <View class="gap-1">
+          <Each of={BUCKETS} key={(item) => item.id}>
+            {(item) => (
+              <BucketRow
+                id={item().id}
+                label={item().label}
+                icon={item().icon}
+                onNavigate={props.onNavigate}
+              />
+            )}
+          </Each>
+        </View>
+
+        <View class="flex-row items-center justify-between px-1 pb-1 pt-4">
+          <Text class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+            {t('nav.myGroups')}
+          </Text>
+        </View>
       </View>
 
-      {/* 系统分类 */}
-      <Each of={BUCKETS} key={(item) => item.id}>
-        {(item) => (
-          <BucketRow
-            id={item().id}
-            label={item().label}
-            icon={item().icon}
-            onNavigate={props.onNavigate}
-          />
-        )}
-      </Each>
-
-      {/* 我的分组 */}
-      <View class="flex-row items-center justify-between px-1 pb-1 pt-4">
-        <Text class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-          {t('nav.myGroups')}
-        </Text>
-      </View>
-
-      <If when={categories().length === 0}>
-        <Text class="px-2.5 py-1 text-xs text-muted-foreground">{t('sidebar.placeholder')}</Text>
-      </If>
-      <View class="flex-1 gap-0.5">
+      {/* 滚动区：高度 = 面板高度 − 上面固定头部 − 下面固定按钮。 */}
+      <Scroll class="min-h-0 flex-1" contentClass="gap-0.5 px-3 pb-1 pt-1">
+        <If when={categories().length === 0}>
+          <Text class="px-2.5 py-1 text-xs text-muted-foreground">{t('sidebar.placeholder')}</Text>
+        </If>
         <Each of={shownCategories()} key={(item) => item.id}>
           {(item, index) => (
             <CategoryRow
@@ -304,16 +310,18 @@ export function Sidebar(props: { onNavigate?: () => void; compact?: boolean }) {
             />
           )}
         </Each>
-      </View>
+      </Scroll>
 
-      {/* 新建分组 */}
-      <SoftButton
-        label={t('nav.newGroup')}
-        icon="plus"
-        class="mt-2 w-full"
-        onPress={() => categoryEditor.set({ id: null })}
-      />
-    </Scroll>
+      {/* 固定底部：新建分组始终可见，不随分组列表滚走。 */}
+      <View class="shrink-0 px-3 pb-3 pt-2">
+        <SoftButton
+          label={t('nav.newGroup')}
+          icon="plus"
+          class="w-full"
+          onPress={() => categoryEditor.set({ id: null })}
+        />
+      </View>
+    </View>
   )
 
   return (

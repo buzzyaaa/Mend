@@ -10,5 +10,8 @@ package-lock.json
 assets/category-icons-soft3d-core.json
 assets/site-icons-extra.json
 assets/site-icons-logos-core.json
+assets/common.icon.json
 icon-packs/category-icons-soft3d.json
 icon-packs/site-icons-logos.json
+icon-packs/lucide.json
+icon-packs/lucide-extended.json

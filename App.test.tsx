@@ -106,9 +106,6 @@ test('sets up a vault, creates an entry, and locks', async () => {
   await app.press('Create and enter')
   await app.waitFor('text:Passwords')
 
-  // 粘贴导入入口在宽屏工具栏：它曾被误加进只在窄屏渲染的 AppHeader，桌面端完全看不到。
-  expect(app.shows('label:Paste import')).toBe(true)
-
   // 列表由 nsh DataTable 承载：列宽不可拖（固定列 + 其余平分）。
   // 把手的真实 testID 是 `resize:<key>`（冒号），写成连字符会永远查不到、假通过。
   expect(app.shows('id:resize:check')).toBe(false)

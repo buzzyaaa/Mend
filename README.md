@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform: Windows / macOS / Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
-[![Version](https://img.shields.io/badge/Version-0.7.5-green.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.7.6-green.svg)](./CHANGELOG.md)
 
 English | [简体中文](./README.zh-CN.md)
 
@@ -25,8 +25,12 @@ Mend is a local-first, offline, encrypted personal password manager. It is built
 
 <table>
   <tr>
-    <td align="center"><img src="./docs/screen/home.png" width="440" alt="Mend main vault view"><br>Main vault view</td>
-    <td align="center"><img src="./docs/screen/setting.png" width="440" alt="Mend settings page"><br>Settings</td>
+    <td align="center"><img src="./docs/screen/home.png" width="440" alt="Mend main vault view (light)"><br>Main vault view · light</td>
+    <td align="center"><img src="./docs/screen/setting.png" width="440" alt="Mend settings page (light)"><br>Settings · light</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="./docs/screen/home-dark.png" width="440" alt="Mend main vault view (dark)"><br>Main vault view · dark</td>
+    <td align="center"><img src="./docs/screen/setting-dark.png" width="440" alt="Mend settings page (dark)"><br>Settings · dark</td>
   </tr>
 </table>
 

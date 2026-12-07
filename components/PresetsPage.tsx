@@ -212,101 +212,103 @@ export function PresetsPage() {
 
   return (
     <View class="h-full min-h-0 flex-col">
-      <View class="min-h-0 flex-1">
-        <Scroll
-          class="flex-1"
-          contentClass="mx-auto w-full px-6 pb-16 pt-6 max-w-[980px]"
-          contentStyle={{ gap: PANEL_METRICS.inset }}
-        >
-          {/* 页头并入首张卡片：标题/说明 + 右上角返回密码列表，表单收成同一行。 */}
-          <SettingsCard>
-            <CardHeader
-              icon="plus"
-              title={t('preset.title')}
-              hint={t('preset.hint')}
-              action={
-                <SoftButton
-                  icon="list"
-                  label={t('entry.listTitle')}
-                  class="h-7 px-2"
-                  testID="presets-back"
-                  onPress={() => activePage.set('entries')}
-                />
-              }
-            />
-            <View class="gap-1.5">
-              <View class="flex-row items-center gap-2">
-                <View class="flex min-w-0 flex-1 flex-row items-center">
-                  <TextField
-                    value={value()}
-                    onChange={value.set}
-                    placeholder={t('preset.valuePlaceholder')}
-                    maxLength={512}
-                    accessibilityLabel={t('preset.value')}
-                    onSubmit={() => void submit()}
-                  />
-                </View>
-                <View class="flex min-w-0 flex-1 flex-row items-center">
-                  <TextField
-                    value={label()}
-                    onChange={label.set}
-                    placeholder={t('preset.labelPlaceholder')}
-                    maxLength={40}
-                    accessibilityLabel={t('preset.label')}
-                    onSubmit={() => void submit()}
-                  />
-                </View>
-                <SoftButton
-                  label={t('preset.addFor', { type: typeLabel(activeType()) })}
-                  tone="primary"
-                  icon="plus"
-                  class="shrink-0"
-                  disabled={busy()}
-                  onPress={() => void submit()}
+      {/* 表单卡片固定在顶部，不随预设列表滚动。 */}
+      <View class="mx-auto w-full max-w-[980px] shrink-0 px-6 pt-6">
+        {/* 页头并入首张卡片：标题/说明 + 右上角返回密码列表，表单收成同一行。 */}
+        <SettingsCard>
+          <CardHeader
+            icon="plus"
+            title={t('preset.title')}
+            hint={t('preset.hint')}
+            action={
+              <SoftButton
+                icon="list"
+                label={t('entry.listTitle')}
+                class="h-7 px-2"
+                testID="presets-back"
+                onPress={() => activePage.set('entries')}
+              />
+            }
+          />
+          <View class="gap-1.5">
+            <View class="flex-row items-center gap-2">
+              <View class="flex min-w-0 flex-1 flex-row items-center">
+                <TextField
+                  value={value()}
+                  onChange={value.set}
+                  placeholder={t('preset.valuePlaceholder')}
+                  maxLength={512}
+                  accessibilityLabel={t('preset.value')}
+                  onSubmit={() => void submit()}
                 />
               </View>
-              <If when={error()}>
-                <Text class="text-xs text-destructive">{error()}</Text>
-              </If>
+              <View class="flex min-w-0 flex-1 flex-row items-center">
+                <TextField
+                  value={label()}
+                  onChange={label.set}
+                  placeholder={t('preset.labelPlaceholder')}
+                  maxLength={40}
+                  accessibilityLabel={t('preset.label')}
+                  onSubmit={() => void submit()}
+                />
+              </View>
+              <SoftButton
+                label={t('preset.addFor', { type: typeLabel(activeType()) })}
+                tone="primary"
+                icon="plus"
+                class="shrink-0"
+                disabled={busy()}
+                onPress={() => void submit()}
+              />
             </View>
-          </SettingsCard>
+            <If when={error()}>
+              <Text class="text-xs text-destructive">{error()}</Text>
+            </If>
+          </View>
+        </SettingsCard>
+      </View>
 
-          {/* 预设列表：同样放进白色卡片，四类切换 + 行内编辑。 */}
-          <SettingsCard>
+      {/* 列表卡片占满剩余高度：标题与类型切换固定，只有下面的行区域滚动。 */}
+      <View
+        class="mx-auto min-h-0 w-full max-w-[980px] flex-1 px-6"
+        style={{ paddingTop: PANEL_METRICS.inset, paddingBottom: PANEL_METRICS.inset }}
+      >
+        <SettingsCard class="h-full min-h-0">
+          <View class="shrink-0">
             <CardHeader icon="clipboard-list" title={t('preset.listTitle')} />
-            <SoftTabs>
-              <Each of={TYPES} key={(type) => type}>
-                {(type) => (
-                  <SoftTab
-                    label={`${typeLabel(type())} (${forType(type()).length})`}
-                    selected={activeType() === type()}
-                    onPress={() => {
-                      activeType.set(type())
-                      resetForm()
-                    }}
-                  />
-                )}
-              </Each>
-            </SoftTabs>
+          </View>
+          <SoftTabs class="shrink-0">
+            <Each of={TYPES} key={(type) => type}>
+              {(type) => (
+                <SoftTab
+                  label={`${typeLabel(type())} (${forType(type()).length})`}
+                  selected={activeType() === type()}
+                  onPress={() => {
+                    activeType.set(type())
+                    resetForm()
+                  }}
+                />
+              )}
+            </Each>
+          </SoftTabs>
 
-            <View class="gap-1.5">
-              <If when={forType(activeType()).length === 0}>
-                <EmptyState icon="clipboard-list" title={t('preset.empty')} />
-              </If>
-              <Each of={forType(activeType())} key={(preset) => preset.id}>
-                {(preset, index) => (
-                  <PresetRow
-                    preset={preset()}
-                    index={index()}
-                    total={forType(activeType()).length}
-                    onInvalid={() => error.set(t('preset.invalid'))}
-                    onDuplicate={() => error.set(t('preset.duplicate'))}
-                  />
-                )}
-              </Each>
-            </View>
-          </SettingsCard>
-        </Scroll>
+          <Scroll class="min-h-0 flex-1" contentClass="gap-1.5 pb-1">
+            <If when={forType(activeType()).length === 0}>
+              <EmptyState icon="clipboard-list" title={t('preset.empty')} />
+            </If>
+            <Each of={forType(activeType())} key={(preset) => preset.id}>
+              {(preset, index) => (
+                <PresetRow
+                  preset={preset()}
+                  index={index()}
+                  total={forType(activeType()).length}
+                  onInvalid={() => error.set(t('preset.invalid'))}
+                  onDuplicate={() => error.set(t('preset.duplicate'))}
+                />
+              )}
+            </Each>
+          </Scroll>
+        </SettingsCard>
       </View>
     </View>
   )

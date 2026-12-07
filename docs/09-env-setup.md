@@ -141,9 +141,35 @@ scripts\run-detached.cmd cargo clean --manifest-path core\Cargo.toml
 - 日志落在 `.tmp\detached\<id>\out.log`（已 gitignore），超过 1 天的旧目录由独立进程顺手清掉，不进回收站。
 - 命令行里有管道/重定向时，自己包一层 `cmd /c "..."`。
 - 前台常驻进程（`npm run dev`、`nsh dev`）不要走这里，它需要交互式窗口，人自己开终端。
-- 该脚本是 **GBK + CRLF**：cmd 按系统 ANSI 代码页解析，UTF-8 的中文注释会直接报错、LF 换行会把多行并成一行。改它时别存成 UTF-8/LF（.gitattributes 已固定 *.cmd eol=crlf，编码仍需手动保持 GBK）。
+- 该脚本是 **UTF-8 + 纯 ASCII 内容 + CRLF**（2026-12-07 起）：cmd 在任何代码页下都能正确解析，中文说明另立在 `scripts/run-detached.md`。LF 换行会把多行并成一行，改它时保持 CRLF（.gitattributes 已固定 *.cmd eol=crlf）。
+- **输出乱码**与脚本编码无关：PowerShell 5.1 调用外部命令时按系统 ANSI 代码页（中文系统 GBK/936）解码 stdout，把 UTF-8 的 `✓` 等解成 `鉁?`。调用前先设 `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` 与 `$OutputEncoding = [System.Text.Encoding]::UTF8` 即可正常显示，详见 `scripts/run-detached.md`。
 
 - 自检方式：跑之前记下 `(Get-ChildItem F:\`$Recycle.Bin -Recurse -Force -Filter '$I*').Count`，跑完再取一次，应当不增长。
+
+### 2.7 UI 图标来源与按需打包（2026-12-07 起）
+
+按钮、菜单、工具栏等**界面图标**统一来自 Iconify 的两个集合：
+
+- `icon-packs/lucide.json` ← https://icones.js.org/collection/lucide
+- `icon-packs/lucide-extended.json` ← https://icones.js.org/collection/lucide-extended
+
+两份完整集合（约 718 KB + 1.7 MB）**提交到 git，但不打进发布包**。打包的只有 `assets/common.icon.json`（当前 49 枚图标、约 17 KB），由脚本从大包里只抽用到的图标生成。这样换图标时仍有完整集合可查，发布包体积却不随图标包增长。
+
+唯一需要手工维护的是 `lib/ui-icons.tsx` 的 `UI_ICON_SOURCES`：语义图标名 → `{ pack, name }`，每条上方注释写明该图标在界面的使用位置。换图形只改右侧 `pack` / `name`，不要改 key（key 一改所有 `<Icon name>` 调用点都要跟着改）。
+
+改完执行：
+
+```bash
+node scripts/gen-ui-icons.mjs      # 读 UI_ICON_SOURCES → assets/common.icon.json
+npm run typecheck
+```
+
+- `gen-ui-icons.mjs` 用 TypeScript 转译 `ui-icons.tsx` 取配置，不在脚本里复制第二份名单；支持 Iconify 别名（递归解析 `parent` 与简单 flip/rotate）。
+- 大包里任何代码都**不要 import**；`lib/ui-icon-assets.ts` 只用 `?url` 引 `common.icon.json`，运行时 `fetch` 后编成 `data:image/svg+xml` data URI 给 `<Image src>`，按需编码并缓存。
+- **不做预着色副本**：SVG 自带 `currentColor`，`components/Icon.tsx` 用 `<Image tintColor>` 按主题着色即可。旧的 `assets/icons-tinted/`（把主题色烘进 SVG 的 132 份副本）、`components/tinted-icons.ts`、`scripts/gen-tinted-icons.mjs` 已清理，不要再恢复；换主题色不需要重跑任何生成步骤。
+- `assets/common.icon.json` 与两个大包都列在 `.prettierignore`，保持脚本写出的紧凑单行。
+- 用户自定义的分组图标（soft3d / emoji，`assets/category-icons-soft3d-core.json` + `icon-packs/category-icons-soft3d.json`）和网站图标（`assets/site-icons-*-core.json` + `icon-packs/site-icons-logos.json`）是另一套体系，**不受此规则约束**。
+- 实测：`nsh build .` 后 `.nsh/out/assets/assets/` 只有 `common.icon.json`，没有 `lucide*.json`，也没有旧的 `assets/icons/*.svg` 或 `icons-tinted/*.svg`。
 
 ## 3. 关键取舍
 
@@ -154,7 +180,7 @@ scripts\run-detached.cmd cargo clean --manifest-path core\Cargo.toml
 - **rusqlite `bundled`**：首次编译 SQLite C 源码约 30–60s；`cargo check` 也会触发构建脚本，因此机器上必须有可用的 C 编译器。
 - **测试数据隔离**：`nsh test` 的 headless 应用没有真实数据目录，测试前设置 `MEND_DATA_DIR` 指向临时目录，并在每次测试前清空。
 - **不要在主 crate 上跑 `cargo test`**：已不存在 Tauri 主 crate；当前测试入口是 `core` 与 `native`。
-- **图标**：应用图标在 `assets/icon.png`；分类图标是 emoji 映射（`lib/category-icons.ts`），不再依赖图标字体。
+- **图标**：应用图标在 `assets/icon.png`；界面线性图标走 `lib/ui-icons.tsx` + `assets/common.icon.json`（见 §2.7）；分类图标是 soft3d / emoji 映射（`lib/category-icons.ts`），不再依赖图标字体。
 
 ## 4. 已知遗留
 

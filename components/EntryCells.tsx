@@ -36,6 +36,11 @@ import { fullTextTip, IconButton } from './ui'
 /** 两行字段格低于这个列宽就不再显示「账号：」前缀，把宽度让给值本身。 */
 export const FIELD_PAIR_COMPACT_WIDTH = 120
 
+/** 选择框：浅蓝描边 + 半透明底，与玻璃卡片同风格，随主题 token 自动切日夜。 */
+const CHECKBOX_INDICATOR_CLASS =
+  'h-4 w-4 items-center justify-center rounded border border-primary/40 bg-card/60 transition ' +
+  'hover:border-primary hover:bg-card/80 checked:border-primary checked:bg-primary'
+
 export function categoryOf(entry: EntrySummary): Category | undefined {
   return categories().find((category) => category.id === entry.categoryId)
 }
@@ -48,7 +53,7 @@ export function EntryCheckbox(props: { entry: () => EntrySummary }) {
         checked={selectedIds().has(props.entry().id)}
         onChange={() => toggleSelected(props.entry().id)}
         accessibilityLabel={props.entry().title}
-        indicatorClass="h-4 w-4 items-center justify-center rounded border border-input bg-background transition hover:border-primary checked:border-primary checked:bg-primary"
+        indicatorClass={CHECKBOX_INDICATOR_CLASS}
         indicator={<Icon name="check" size={11} color={token('primary-foreground')} />}
       />
     </View>
@@ -73,7 +78,7 @@ export function SelectAllCheckbox(props: { onChange: () => void }) {
         }
         onChange={props.onChange}
         accessibilityLabel={t('entry.selectAll')}
-        indicatorClass="h-4 w-4 items-center justify-center rounded border border-input bg-background transition hover:border-primary checked:border-primary checked:bg-primary indeterminate:border-primary indeterminate:bg-primary"
+        indicatorClass={`${CHECKBOX_INDICATOR_CLASS} indeterminate:border-primary indeterminate:bg-primary`}
         indicator={<Icon name="check" size={11} color={token('primary-foreground')} />}
       />
     </View>
@@ -252,7 +257,7 @@ export function EntryNotesCell(props: { entry: () => EntrySummary; card?: boolea
   return (
     <View
       class={
-        'cursor-pointer rounded-md transition hover:bg-primary/10 ' +
+        'cursor-pointer rounded-md ' +
         (props.card ? 'min-w-0 flex-col items-start' : 'h-full min-w-0 flex-row items-start pt-1.5')
       }
       role="button"

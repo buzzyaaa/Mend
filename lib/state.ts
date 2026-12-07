@@ -104,8 +104,6 @@ export const typeFilter = signal<string | null>(null)
 export const toasts = signal<ToastItem[]>([])
 export const confirm = signal<ConfirmState | null>(null)
 export const entryEditor = signal<EntryEditorState | null>(null)
-/** 本地粘贴导入弹窗：粘贴文本 → 本地解析 → 预览 → 加密入库，不接触任何外部服务。 */
-export const pasteImportOpen = signal(false)
 export const categoryEditor = signal<{ id: string | null } | null>(null)
 export const categoriesSheetOpen = signal(false)
 /** 更新确认弹窗：由设置页的「立即更新」打开，确认后交给 lib/update 下载安装。 */
@@ -125,7 +123,6 @@ export const backupPath = signal('')
  *  否则同一句提示会出现两次（一份被遮罩压暗、一份清晰）。 */
 export const modalOpen = computed<boolean>(
   () =>
-    pasteImportOpen() ||
     confirm() !== null ||
     entryEditor() !== null ||
     categoryEditor() !== null ||
@@ -371,7 +368,6 @@ async function applyVaultFile(path: string | null): Promise<void> {
     presets.set([])
     activePage.set('entries')
     // 弹窗是独立原生窗口层，不会随主界面重建而消失，这里显式关掉。
-    pasteImportOpen.set(false)
     entryEditor.set(null)
     categoryEditor.set(null)
     categoriesSheetOpen.set(false)
@@ -549,7 +545,6 @@ function clearSensitiveState(): void {
   presets.set([])
   activePage.set('entries')
   entryEditor.set(null)
-  pasteImportOpen.set(false)
   categoryEditor.set(null)
   categoriesSheetOpen.set(false)
   confirm.set(null)

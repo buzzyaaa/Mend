@@ -2,5 +2,5 @@ Windows: download `Mend-<version>-setup.exe` to install (first run lets you pick
 Linux / macOS: download the archive for your platform.
 Vaults already in the app data folder open as-is — no migration needed.
 
-Archives prefixed with `Mend-cnb-` use CNB as the update source; all others use GitHub. This release includes native changes, so it is not compatible with the previous shell: full installers are published and no OTA code package is available. In-app update prompts will send you to the installer.
+Archives prefixed with `Mend-cnb-` use CNB as the update source; all others use GitHub. An OTA code package is published only when this release stays compatible with the previous one; this release passes that check, so the OTA package is available.
 Full icon packs are attached as separate release assets; to use icons beyond the 30 built in, open Settings → Icon Resources to download one.

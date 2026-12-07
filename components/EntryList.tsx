@@ -11,7 +11,6 @@ import {
   isArchiveView,
   isTrashView,
   keyword,
-  pasteImportOpen,
   requestDeleteSelected,
   selectedIds,
   setKeyword,
@@ -46,41 +45,52 @@ const SORT_OPTIONS: { value: SortMode; titleKey: string }[] = [
   { value: 'manual', titleKey: 'entry.sortManual' },
 ]
 
-/** 搜索框宽度：大卡片 61%，1000px 以下小屏放宽到 90%。 */
+/** 搜索框与右侧新增按钮作为一组居中：大卡片 61%，1000px 以下小屏放宽到 90%。 */
 const searchWidth = () => (windowSize().width < 1000 ? '90%' : '61%')
 
 function ColumnHeader() {
   return (
     <>
-      {/* 第一行：搜索框独占一行，居中，宽度按卡片比例。 */}
+      {/* 第一行：搜索框 + 右侧圆形新增按钮作为一组居中，宽度按卡片比例。 */}
       <View class="flex-row justify-center px-4 pt-3">
-        <View
-          class={`relative h-9 flex-row items-center gap-2 rounded-xl ${SOFT_FIELD_CLASS} px-3`}
-          style={{ width: searchWidth() }}
-        >
-          <Icon name="search" size={15} color={token('muted-foreground')} />
-          <Input
-            value={keyword()}
-            onChange={(event) => setKeyword(event.value)}
-            placeholder={t('entry.searchPlaceholder')}
-            accessibilityLabel={t('entry.searchPlaceholder')}
-            class="flex-1 border-0 bg-transparent px-0 py-0.5 text-xs text-foreground placeholder:text-muted-foreground"
-            style={{
-              color: token('foreground'),
-              fontSize: 12,
-              placeholderColor: token('muted-foreground'),
-              caretColor: token('foreground'),
-            }}
-          />
-          <If when={keyword().length > 0}>
-            <IconButton
-              icon="close"
-              label={t('common.close')}
-              size={12}
-              class="absolute right-1 top-1 h-6 w-6"
-              onPress={() => setKeyword('')}
+        <View class="flex-row items-center gap-2" style={{ width: searchWidth() }}>
+          <View
+            class={`relative h-9 min-w-0 flex-1 flex-row items-center gap-2 rounded-full ${SOFT_FIELD_CLASS} px-2.5`}
+          >
+            <Icon name="search" size={16} color={token('muted-foreground')} />
+            <Input
+              value={keyword()}
+              onChange={(event) => setKeyword(event.value)}
+              placeholder={t('entry.searchPlaceholder')}
+              accessibilityLabel={t('entry.searchPlaceholder')}
+              class="min-w-0 flex-1 border-0 bg-transparent px-0 py-0.5 text-xs text-foreground placeholder:text-muted-foreground"
+              style={{
+                color: token('foreground'),
+                fontSize: 12,
+                placeholderColor: token('muted-foreground'),
+                caretColor: token('foreground'),
+              }}
             />
-          </If>
+            <If when={keyword().length > 0}>
+              <IconButton
+                icon="close"
+                label={t('common.close')}
+                size={12}
+                class="absolute right-1.5 top-1.5 h-6 w-6"
+                onPress={() => setKeyword('')}
+              />
+            </If>
+          </View>
+          <SoftButton
+            icon="plus"
+            round
+            tone="primary"
+            iconSize={16}
+            accessibilityLabel={t('entry.add')}
+            tooltip={t('entry.add')}
+            testID="add-entry"
+            onPress={() => entryEditor.set({ id: null, categoryId: currentCategoryId() })}
+          />
         </View>
       </View>
 
@@ -112,18 +122,6 @@ function ColumnHeader() {
           active={viewMode() === 'card'}
           testID="view-card"
           onPress={() => setViewMode('card')}
-        />
-        <SoftButton
-          icon="upload"
-          label={t('pasteImport.open')}
-          testID="paste-import"
-          onPress={() => pasteImportOpen.set(true)}
-        />
-        <SoftButton
-          icon="plus"
-          label={t('entry.add')}
-          testID="add-entry"
-          onPress={() => entryEditor.set({ id: null, categoryId: currentCategoryId() })}
         />
         <SoftButton
           icon={showPasswords() ? 'eye' : 'eye-off'}

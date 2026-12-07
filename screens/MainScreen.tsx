@@ -8,7 +8,6 @@ import { EntryEditor } from '../components/EntryEditor'
 import { EntryList } from '../components/EntryList'
 import { NavRail } from '../components/NavRail'
 import { NotesDialog } from '../components/NotesDialog'
-import { PasteImportDialog } from '../components/PasteImportDialog'
 import { PresetsPage } from '../components/PresetsPage'
 import { SettingsPage } from '../components/SettingsDialog'
 import { Sidebar } from '../components/Sidebar'
@@ -136,7 +135,6 @@ export function MainScreen() {
       <If when={categoryEditor()}>{(state) => <CategoryEditor state={state()} />}</If>
 
       <UpdateDialog />
-      <PasteImportDialog />
       <NotesDialog />
       <UpdateProgressHost />
 

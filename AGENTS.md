@@ -18,7 +18,7 @@
 - 旧 Tauri 2 + Vue 3 代码已移除；`src/`、`src-tauri/`、Vite/Tailwind 配置不再存在。
 - 数据兼容：应用 id 仍为 `com.mend.app`（更新签名绑定，不能改），但 `nsh.json` 的 `dataDir` 把数据目录改名为 `mend`（Windows `%APPDATA%\mend`）；库文件 `mend.db`、schema v6、Argon2 参数、XChaCha20 AAD 全部保持，旧目录的库首次启动时自动复制进新目录（`.mendbak` 容器仍在 core 里，但 UI 已不再提供导出/恢复）。
 - 已保留：建库/解锁/锁定/改主密码、条目 CRUD、分类 CRUD（名称/颜色/emoji 图标）、搜索、排序、收藏、归档、回收站、预设值（左侧导航独立页面 + 表单字段旁快速新增）、强密码生成器、Markdown 备注、复制、打开网址、自动锁定、深浅色主题、中英文、**数据库文件自选**（打开/新建/恢复默认 + 在文件夹中显示）、**数据备份**（设置页独立卡片：整库快照+配置用主密码加密打成 zip，选位置保存；打开上次备份位置；恢复时同库替换/异库切换）。标签功能已移除：UI、状态、native DTO/API/service、i18n 与测试均已删除；旧库 `entries.tags` / `tag_defs` 仅为兼容历史库保留，不再对外暴露。
-- 主要 UI 结构：桌面最左导航（密码列表 / 预设值）+ 分类侧栏 + 列表/卡片 + 行内操作（无详情面板/弹窗）；手机单栏（列表/卡片 + 分类 Sheet）。系统标题栏；应用内 Header 放搜索/新增/粘贴导入/设置/锁定，预设值入口在左侧导航栏。
+- 主要 UI 结构：桌面最左导航（密码列表 / 预设值）+ 分类侧栏 + 列表/卡片 + 行内操作（无详情面板/弹窗）；手机单栏（列表/卡片 + 分类 Sheet）。系统标题栏；搜索与圆形「新增」按钮在列表工具栏首行，设置/锁定在导航区，预设值入口在左侧导航栏。粘贴导入功能已移除（当前实现不好用，待换形式重做）。
 - 测试：`nsh test .`（native cargo test + TSX headless）；`cargo test --manifest-path core\Cargo.toml`；`npm run typecheck`。
 - 发布：`.github/workflows/release.yml` 打 `v*` tag 时构建 Windows/Linux/macOS 包、签名 OTA 包、生成签名 `latest.json` 并发布 GitHub Release，同步到 CNB Release。OTA 受 `scripts/ota-compat-check.mjs` 门禁控制：与上一版有 capabilities / native / 新 NSH 模块 / 宿主版本变更的版次只发整包（清单无 `package` 字段）；客户端另有跳版保护。0.6.17 曾因 capabilities 变更走 OTA 导致旧宿主启动失败，门禁与客户端保护就是为此加的。详见 `docs/10-release-update.md` §7.1。
 - 启动诊断（0.4.1）：`Vault.init` 前置探测数据目录/库文件写权限，不可写返回 `db_readonly`（含路径），Fatal 页显示实际数据库路径；不静默换库。详见 `docs/11-native-shell.md` §4。
@@ -35,8 +35,24 @@
    - **`async fn` 里不能写 signal**：`async fn` 在 tokio 线程完成，续体不在引擎线程。约定「异步函数只返回数据，调用方的 `await` 续体（回到引擎线程）写 signal」，即 `status.set(await native.unlock(...))`。
    7. **公开仓库只放规则**：`docs/` 与 `AGENTS.md` 只收录开发规则、设计约定、验收标准；开发日志、调研与个人/本机信息只放 `local/`。
 8. **不公开个人与本机信息**：代码、注释、文档、配置、提交信息中不得出现真实姓名、个人账号、邮箱、手机号、住址/城市、内网地址、绝对路径、SSH 材料、网络受限情况等；提交身份使用 GitHub noreply 邮箱。
-9. **应用图标全局统一**：应用图标唯一源是 `assets/icon.png`（1024×1024 PNG），`nsh.json` 的 `"icon"` 指向它；窗口左上角标题栏、任务栏、系统托盘、安装包、exe 内嵌、macOS dock 等所有系统级显示位置都由它派生，禁止为某个位置单独维护另一套图。更换图标只替换这一张源文件，再重新 build/package 让派生产物（如 `.nsh/windows/icon.ico`）自动重生，不要手工维护 `.nsh/` 下的产物。`assets/icons/*.svg`（按钮/菜单线性图标）与 `assets/*-core.json`（内置常用图标 bag）与 `icon-packs/`（随 Release 发布、按需下载到数据目录的完整图标 bag）是另一套 UI 视觉体系，不受应用图标变更影响，不要混淆。换图标后必须逐处核对：左上角、任务栏、托盘、安装包/exe，确保全部一致。
-10. **agent 会话里的构建/清理必须走独立进程**：凡是会删除 `target/` 产物的命令（`nsh test` / `nsh build` / `nsh package` / `cargo build|check|test|clean`，以及任何批量删文件的脚本），在 agent 会话中必须通过 `scripts\run-detached.cmd <命令>` 执行，不允许直接在主会话里跑。原因：部分 agent 运行环境会给 agent 拉起的进程注入文件删除钩子，把删除实现成「移入回收站」，一次构建就能往回收站塞几千个中间产物、白占数 GB 磁盘；而计划任务拉起的进程不在注入链上，删除是真正的删除。前台常驻进程（`npm run dev`、`nsh dev`）不适用——它需要交互式窗口，由人自己开终端跑。详见 `docs/09-env-setup.md` §2.6。
+9. **应用图标全局统一**：应用图标唯一源是 `assets/icon.png`（1024×1024 PNG），`nsh.json` 的 `"icon"` 指向它；窗口左上角标题栏、任务栏、系统托盘、安装包、exe 内嵌、macOS dock 等所有系统级显示位置都由它派生，禁止为某个位置单独维护另一套图。更换图标只替换这一张源文件，再重新 build/package 让派生产物（如 `.nsh/windows/icon.ico`）自动重生，不要手工维护 `.nsh/` 下的产物。按钮/菜单里的线性 UI 图标走第 11 条；`assets/*-core.json`（内置常用图标 bag）与 `icon-packs/`（随 Release 发布、按需下载到数据目录的完整图标 bag）是用户自定义分组图标与网站图标的体系，不受应用图标变更影响，不要混淆。换图标后必须逐处核对：左上角、任务栏、托盘、安装包/exe，确保全部一致。
+10. **agent 会话里的构建/测试/清理必须走独立进程**：凡是会删除 `target/` 产物的命令（`nsh test` / `nsh build` / `nsh package` / `cargo build|check|test|clean`，以及任何批量删文件的脚本），在 agent 会话中必须通过 `scripts\run-detached.cmd <命令>` 执行，不允许直接在主会话里跑。原因：部分 agent 运行环境会给 agent 拉起的进程注入文件删除钩子，把删除实现成「移入回收站」，一次构建就能往回收站塞几千个中间产物、白占数 GB 磁盘；而计划任务拉起的进程不在注入链上，删除是真正的删除。2026-12-07 实测改造后跑构建与 headless，回收站零增长。前台常驻进程（`npm run dev`、`nsh dev`）不适用——它需要交互式窗口，由人自己开终端跑。
+
+    标准调用方式（PowerShell，完整命令按原样传给脚本，不要额外包 `cmd /c`）：
+
+    ```powershell
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $OutputEncoding = [System.Text.Encoding]::UTF8
+    # 跑 headless 测试必须隔离数据目录，否则会碰真实库 / 用例失败；清空或用全新目录
+    $env:MEND_DATA_DIR = 'F:\develop\Mend\.tmp\mend-test-20261207'
+    & "F:\develop\Mend\scripts\run-detached.cmd" nsh test .
+    ```
+
+    - 前两行解决 PowerShell 5.1 按 GBK 解码外部命令 stdout 导致的 `鉁?` 乱码；脚本本身是 UTF-8 + 纯 ASCII + CRLF，中文说明见 `scripts/run-detached.md`。
+    - 脚本会透传 `MEND_DATA_DIR` / `CARGO_TARGET_DIR` / `CARGO_HOME` / `RUSTC_WRAPPER` / `MEND_USE_SCCACHE`；其余环境变量来自注册表。
+    - 若报 `schtasks.exe` 被程序黑名单拦截，无法从会话内绕过，须请用户在 Security Center → Command Security → Program Blacklist 放行后重试。
+    - 不删 `target/` 产物的纯检查（`nsh check .` / `npm run typecheck` / `prettier`）可直接跑。详见 `docs/09-env-setup.md` §2.6。
+11. **UI 图标只从 Iconify 集合按需抽取，大包不进发布包**：按钮/菜单/工具栏等界面图标的唯一来源是 `lib/ui-icons.tsx` 的 `UI_ICON_SOURCES`（语义名 → `{ pack, name }`，每条注释写明使用位置），集合只能是 `icon-packs/lucide.json` 与 `icon-packs/lucide-extended.json`（对应 https://icones.js.org/collection/lucide 与 .../lucide-extended）。**换图标只改这个常量**，然后跑 `node scripts/gen-ui-icons.mjs`（从大包抽取用到的图标到 `assets/common.icon.json`）；两个大包只提交到 git，**任何代码都不要 import 它们**，只有 `common.icon.json` 会被打进 bundle。图标统一用带 `currentColor` 的单份 SVG + `<Image tintColor>` 运行时着色，**不要为每种主题色预生成多份 SVG 副本**（旧的 `assets/icons-tinted/`、`components/tinted-icons.ts`、`scripts/gen-tinted-icons.mjs` 已清理）。用户自定义的分组图标（soft3d / emoji）和网站图标不在此规则内。详见 `docs/09-env-setup.md`「UI 图标来源与按需打包」。
 
 ## 4. 工作约定
 

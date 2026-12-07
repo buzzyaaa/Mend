@@ -21,8 +21,12 @@ Mend 是一款本地离线、存盘加密的个人密码管理器，基于 **Nat
 
 <table>
   <tr>
-    <td align="center"><img src="./docs/screen/home.png" width="440" alt="Mend 主界面"><br>密码库主界面</td>
-    <td align="center"><img src="./docs/screen/setting.png" width="440" alt="Mend 设置页"><br>设置页</td>
+    <td align="center"><img src="./docs/screen/home.png" width="440" alt="Mend 主界面（浅色）"><br>密码库主界面 · 浅色</td>
+    <td align="center"><img src="./docs/screen/setting.png" width="440" alt="Mend 设置页（浅色）"><br>设置页 · 浅色</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="./docs/screen/home-dark.png" width="440" alt="Mend 主界面（夜间）"><br>密码库主界面 · 夜间</td>
+    <td align="center"><img src="./docs/screen/setting-dark.png" width="440" alt="Mend 设置页（夜间）"><br>设置页 · 夜间</td>
   </tr>
 </table>
 

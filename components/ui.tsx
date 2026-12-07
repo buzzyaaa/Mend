@@ -224,6 +224,8 @@ export function SoftButton(props: {
   iconColor?: string
   /** 仅在需要打破默认 15px 左右内边距时传入。 */
   paddingClass?: string
+  /** 圆形纯图标按钮：32×32 → 36×36，全圆角；仍保留 tooltip / testID。 */
+  round?: boolean
 }) {
   const tone = () => props.tone ?? 'default'
   const active = () => !!props.active || tone() === 'primary'
@@ -260,9 +262,11 @@ export function SoftButton(props: {
           ? 'hover:bg-warning/15'
           : 'hover:bg-primary/10'
   const iconOnly = !props.label && !props.leading
-  const shape = iconOnly
-    ? 'h-8 w-8 rounded-lg'
-    : `h-8 flex-row items-center justify-center rounded-lg ${props.paddingClass ?? 'px-[15px]'}`
+  const shape = props.round
+    ? 'h-9 w-9 shrink-0 rounded-full'
+    : iconOnly
+      ? 'h-8 w-8 rounded-lg'
+      : `h-8 flex-row items-center justify-center rounded-lg ${props.paddingClass ?? 'px-[15px]'}`
   const tipText = () => props.tooltip ?? (iconOnly ? props.accessibilityLabel : undefined)
   return (
     <Button

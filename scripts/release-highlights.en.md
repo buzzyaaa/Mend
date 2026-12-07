@@ -1,2 +1,6 @@
-- **Log entry now opens the folder**: Settings → About's "Open Log File" is now "Open Log Folder" and opens the data directory's `logs` folder in your file manager (created if missing), so you can browse every dated log at once. The button is sized to its content instead of stretching across the card.
-- **Native changes in this release**: full installers only; no OTA code package is published.
+- **Fresh glass styling**: card views now use a translucent light-blue surface with matching field and note insets; the checkboxes and selection controls follow the same theme. Dark mode switches automatically. Note cells no longer change color on hover.
+- **Reworked toolbar**: the search box is fully rounded with even icon spacing, and the new-entry action sits beside it as a translucent blue circular button with a hover tooltip. The sidebar's All / Starred / Archive / Trash rows show a pointer cursor on hover.
+- **Smoother scrolling**: the sidebar and the Presets page now scroll only their list area, keeping headers and action buttons in place. The Presets list card lines up with the left navigation rail.
+- **Unified icon set**: all interface icons now come from Lucide / Lucide Extended, bundled on demand as a small icon bag; the baked per-theme SVG copies are gone. Your custom group icons and site icons are unchanged.
+- **Paste import removed**: the current implementation was not useful, so it has been removed; a different approach may come later.
+- **OTA available**: no native-layer changes this release — an OTA code package is published alongside the full installers.
