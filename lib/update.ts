@@ -72,6 +72,47 @@ function messageOf(error: unknown): string {
   return String(error)
 }
 
+/** 更新清单里的 notes 是整份 CHANGELOG，弹窗只该展示目标版本那一节。
+ *  匹配 `## [0.7.7] - 日期` / `## 0.7.7` / `# v0.7.7` 等写法；找不到目标
+ *  版本时退回第一处版本标题（清单里的最新节），完全没有版本标题则原文返回。 */
+const VERSION_HEADING =
+  /^(#{1,6})\s+\[?(?:v)?(\d+(?:\.\d+){1,3}(?:[-+][0-9A-Za-z.-]+)?)\]?(?:\s+[-–]\s+.*)?$/
+const MARKDOWN_HEADING = /^(#{1,6})\s+/
+
+export function latestVersionNotes(
+  notes: string | null | undefined,
+  version?: string | null,
+): string {
+  const text = (notes ?? '').trim()
+  if (!text) return ''
+
+  const lines = text.split(/\r?\n/)
+  const headings = lines.map((line) => {
+    const raw = line.trim()
+    return {
+      level: MARKDOWN_HEADING.exec(raw)?.[1].length ?? 0,
+      version: VERSION_HEADING.exec(raw)?.[2] ?? '',
+    }
+  })
+
+  const wanted = (version ?? '').trim().replace(/^v/i, '')
+  let start = headings.findIndex((item) => item.version === wanted)
+  if (start < 0) start = headings.findIndex((item) => item.version !== '')
+  if (start < 0) return text
+
+  let end = lines.length
+  for (let i = start + 1; i < headings.length; i += 1) {
+    const item = headings[i]
+    // 下一个版本标题，或同级/更高级的普通标题，都意味着这一节结束。
+    // `#### Changed` 之类的子标题要保留，所以只比较小于等于起始层级。
+    if (item.version !== '' || (item.level > 0 && item.level <= headings[start].level)) {
+      end = i
+      break
+    }
+  }
+  return lines.slice(start, end).join('\n').trim()
+}
+
 /** 问原生侧：数据目录里是否已有校验通过的代码包在等下次启动。
  *  失败（表未初始化、目录定位不到）一律按「没有」处理，不影响其它流程。 */
 export function detectReadyPackage(): void {

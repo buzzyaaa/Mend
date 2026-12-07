@@ -1,0 +1,226 @@
+# 手动修补已发布版本的更新说明：重签并替换 GitHub / CNB Release 上的
+# latest.json(.sig) 与 latest-cnb.json(.sig)。不改动平台包、安装器或发布说明。
+# 只在需要纠正线上更新弹窗内容时运行；正式发版仍走 release.yml。
+name: Patch release notes
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag, e.g. v0.7.7'
+        required: true
+        type: string
+      version:
+        description: 'Version heading in CHANGELOG (empty = tag without v)'
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: patch-release-notes-${{ inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag }}
+  NSH_VERSION: v0.7.2
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate inputs
+        shell: bash
+        run: |
+          [ -n "$TAG" ] || { echo "::error::tag input is required"; exit 1; }
+          case "$TAG" in v*) ;; *) echo "::error::tag must start with v"; exit 1 ;; esac
+
+      - name: Set up NSH
+        uses: ./.github/actions/setup-nsh
+        with:
+          version: ${{ env.NSH_VERSION }}
+
+      - name: Download existing release assets
+        shell: bash
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          gh release download "$TAG" --dir dist \
+            --pattern 'Mend-*.tar.gz' \
+            --pattern 'Mend-*.zip' \
+            --pattern 'latest.json'
+          [ -s dist/latest.json ] || { echo "::error::latest.json missing"; exit 1; }
+          shopt -s nullglob
+          gh_archives=(dist/Mend-[0-9]*.tar.gz dist/Mend-[0-9]*.zip)
+          cnb_archives=(dist/Mend-cnb-*.tar.gz dist/Mend-cnb-*.zip)
+          [ ${#gh_archives[@]} -gt 0 ] && [ ${#cnb_archives[@]} -gt 0 ] || {
+            echo "::error::platform archives missing"; exit 1;
+          }
+          echo "github archives: ${#gh_archives[@]}, cnb archives: ${#cnb_archives[@]}"
+
+      - name: Prepare notes and detect OTA
+        id: prep
+        shell: bash
+        run: |
+          VERSION="${{ inputs.version }}"
+          [ -n "$VERSION" ] || VERSION="${TAG#v}"
+          VERSION="${VERSION#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          # 用 tag 当时的 CHANGELOG，避免 main 上 Unreleased 段落影响裁切。
+          git fetch --tags --force
+          git show "$TAG:CHANGELOG.md" > dist/CHANGELOG.md
+          node scripts/latest-changelog-notes.mjs dist/CHANGELOG.md dist/update-notes.md "$VERSION"
+
+          HAS_OTA=$(node -e 'const m=JSON.parse(require("fs").readFileSync("dist/latest.json","utf8"));process.stdout.write(m.package?"true":"false")')
+          echo "has_ota=$HAS_OTA" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_OTA" = "true" ]; then
+            gh release download "$TAG" --dir dist --pattern '*.nshpkg'
+            pkg=$(find dist -maxdepth 1 -name '*.nshpkg' -print -quit)
+            [ -s "$pkg" ] || { echo "::error::OTA package missing"; exit 1; }
+            echo "package_path=$pkg" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write update signing secret
+        shell: bash
+        env:
+          NSH_UPDATE_KEY: ${{ secrets.NSH_UPDATE_KEY }}
+        run: |
+          if [ -z "$NSH_UPDATE_KEY" ]; then
+            echo "::error::NSH_UPDATE_KEY secret is missing"
+            exit 1
+          fi
+          mkdir -p keys
+          printf '%s' "$NSH_UPDATE_KEY" > keys/update.secret
+
+      - name: Generate signed manifests
+        shell: bash
+        env:
+          PACKAGE_PATH: ${{ steps.prep.outputs.package_path }}
+          HAS_OTA: ${{ steps.prep.outputs.has_ota }}
+        run: |
+          shopt -s nullglob
+          gh_archives=(dist/Mend-[0-9]*.tar.gz dist/Mend-[0-9]*.zip)
+          cnb_archives=(dist/Mend-cnb-*.tar.gz dist/Mend-cnb-*.zip)
+          package_args=()
+          [ -n "$PACKAGE_PATH" ] && package_args+=("--package=$PACKAGE_PATH")
+
+          rm -rf dist-patch
+          mkdir -p dist-patch/gh dist-patch/cnb
+          nsh update-manifest "${gh_archives[@]}" "${package_args[@]}" \
+            --notes dist/update-notes.md \
+            --key keys/update.secret \
+            -o dist-patch/gh
+          nsh update-manifest "${cnb_archives[@]}" "${package_args[@]}" \
+            --notes dist/update-notes.md \
+            --key keys/update.secret \
+            --base-url "https://cnb.cool/smybxg/Mend/-/releases/latest/download" \
+            -o dist-patch/cnb
+
+          for f in dist-patch/gh/latest.json dist-patch/gh/latest.json.sig \
+                   dist-patch/cnb/latest.json dist-patch/cnb/latest.json.sig; do
+            [ -s "$f" ] || { echo "::error::missing manifest file: $f"; exit 1; }
+          done
+          # 旧版 0.6.9 CNB app 固化的是 latest-cnb.json，但读同目录固定名 latest.json.sig，
+          # 所以两份内容必须字节一致。
+          cp dist-patch/cnb/latest.json dist-patch/cnb/latest-cnb.json
+          cp dist-patch/cnb/latest.json.sig dist-patch/cnb/latest-cnb.json.sig
+          cmp -s dist-patch/cnb/latest.json dist-patch/cnb/latest-cnb.json || {
+            echo "::error::CNB manifest copies differ"; exit 1;
+          }
+
+          node scripts/verify-update-manifest.mjs dist-patch/gh/latest.json dist-patch/gh/latest.json.sig
+          node scripts/verify-update-manifest.mjs dist-patch/cnb/latest.json dist-patch/cnb/latest.json.sig
+          node -e '
+            const fs = require("fs");
+            const expected = fs.readFileSync("dist/update-notes.md", "utf8").trim();
+            const hasOta = process.env.HAS_OTA === "true";
+            for (const p of ["dist-patch/gh/latest.json", "dist-patch/cnb/latest.json"]) {
+              const m = JSON.parse(fs.readFileSync(p, "utf8"));
+              if (m.notes.trim() !== expected) throw new Error(`${p}: notes mismatch`);
+              if (!!m.package !== hasOta) throw new Error(`${p}: package field mismatch`);
+            }
+            console.log("manifests ok: notes and OTA flag match the original release");
+          '
+
+      - name: Replace GitHub assets
+        shell: bash
+        run: |
+          gh release upload "$TAG" \
+            dist-patch/gh/latest.json \
+            dist-patch/gh/latest.json.sig \
+            dist-patch/cnb/latest-cnb.json \
+            dist-patch/cnb/latest-cnb.json.sig \
+            --clobber
+          echo "Replaced GitHub assets for $TAG"
+
+      - name: Replace CNB assets
+        shell: bash
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+        run: |
+          if [ -z "$CNB_TOKEN" ]; then
+            echo "::error::CNB_TOKEN secret is missing"
+            exit 1
+          fi
+          # 保留 CNB Release 现有中文说明；取不到时才退回默认简述（sync 脚本会 PATCH body）。
+          curl -fsSL -H "Authorization: Bearer $CNB_TOKEN" \
+            "https://api.cnb.cool/smybxg/Mend/-/releases/tags/$TAG" \
+            -o dist/cnb-release.json
+          node -e '
+            const fs = require("fs");
+            const r = JSON.parse(fs.readFileSync("dist/cnb-release.json", "utf8"));
+            fs.writeFileSync("dist/cnb-body.md", r.body || r.description || `Mend ${process.env.TAG} — 原生外壳构建。`);
+          '
+          RELEASE_BODY_FILE=dist/cnb-body.md node scripts/sync-cnb-release.mjs smybxg/Mend "$TAG" \
+            dist-patch/cnb/latest.json dist-patch/cnb/latest.json.sig \
+            dist-patch/cnb/latest-cnb.json dist-patch/cnb/latest-cnb.json.sig
+
+      - name: Verify published assets
+        shell: bash
+        run: |
+          mkdir -p dist/verify
+          gh release download "$TAG" --dir dist/verify \
+            --pattern 'latest.json' \
+            --pattern 'latest.json.sig' \
+            --pattern 'latest-cnb.json' \
+            --pattern 'latest-cnb.json.sig'
+          for pair in \
+            'latest.json:dist-patch/gh/latest.json' \
+            'latest.json.sig:dist-patch/gh/latest.json.sig' \
+            'latest-cnb.json:dist-patch/cnb/latest-cnb.json' \
+            'latest-cnb.json.sig:dist-patch/cnb/latest-cnb.json.sig'; do
+            name="${pair%%:*}"
+            local_file="${pair#*:}"
+            cmp -s "dist/verify/$name" "$local_file" || {
+              echo "::error::GitHub asset $name differs from local"; exit 1;
+            }
+          done
+
+          for name in latest.json latest.json.sig; do
+            curl -fsSL "https://cnb.cool/smybxg/Mend/-/releases/download/$TAG/$name" \
+              -o "dist/verify/cnb-$name"
+            cmp -s "dist/verify/cnb-$name" "dist-patch/cnb/$name" || {
+              echo "::error::CNB asset $name differs from local"; exit 1;
+            }
+          done
+
+          node scripts/verify-update-manifest.mjs dist/verify/latest.json dist/verify/latest.json.sig
+          node scripts/verify-update-manifest.mjs dist/verify/cnb-latest.json dist/verify/cnb-latest.json.sig
+          node -e '
+            const fs = require("fs");
+            const expected = fs.readFileSync("dist/update-notes.md", "utf8").trim();
+            for (const p of ["dist/verify/latest.json", "dist/verify/cnb-latest.json"]) {
+              const m = JSON.parse(fs.readFileSync(p, "utf8"));
+              if (m.notes.trim() !== expected) throw new Error(`${p}: published notes mismatch`);
+              const headings = m.notes.split(/\r?\n/).filter((l) => /^##\s+\[?\d/.test(l));
+              if (headings.length !== 1) throw new Error(`${p}: expected one version heading`);
+            }
+            console.log("published manifests contain exactly one version section");
+          '
+          echo "Patch complete: $TAG"

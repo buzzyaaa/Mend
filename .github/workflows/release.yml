@@ -476,6 +476,12 @@ jobs:
           mkdir -p keys
           printf '%s' "$NSH_UPDATE_KEY" > keys/update.secret
 
+      - name: Prepare version-only update notes
+        shell: bash
+        run: |
+          # 清单只带目标版本那一节；否则旧版 app 的更新弹窗会把整份 CHANGELOG 滚出来。
+          node scripts/latest-changelog-notes.mjs CHANGELOG.md dist/update-notes.md "$APP_VERSION"
+
       - name: Generate signed manifests
         shell: bash
         env:
@@ -500,7 +506,7 @@ jobs:
           # 原版清单：URL 相对清单存放位置（GitHub updater 从该 release 取包）。
           nsh update-manifest "${gh_archives[@]}" \
             "${package_args[@]}" \
-            --notes CHANGELOG.md \
+            --notes dist/update-notes.md \
             --key keys/update.secret \
             -o dist
           # CNB 清单：--base-url 把所有平台包和 OTA 包地址改写成 CNB Release 直链；
@@ -515,7 +521,7 @@ jobs:
           mkdir -p dist-cnb-manifest
           nsh update-manifest "${cnb_archives[@]}" \
             "${package_args[@]}" \
-            --notes CHANGELOG.md \
+            --notes dist/update-notes.md \
             --key keys/update.secret \
             --base-url "https://cnb.cool/smybxg/Mend/-/releases/latest/download" \
             -o dist-cnb-manifest

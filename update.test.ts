@@ -4,6 +4,7 @@ import {
   isPackageSkipTooLarge,
   isShellOnlyUpdate,
   isShellOutdated,
+  latestVersionNotes,
   shouldWaitForIdle,
   STARTUP_IDLE_DELAY_MS,
 } from './lib/update'
@@ -61,4 +62,36 @@ test('startup update check waits for a three-minute idle window', () => {
   expect(shouldWaitForIdle(179_999)).toBe(true)
   expect(shouldWaitForIdle(180_000)).toBe(false)
   expect(shouldWaitForIdle(180_001)).toBe(false)
+})
+
+// 更新清单携带整份 CHANGELOG；确认弹窗只展示目标版本这一节，历史版本不再滚出来。
+test('update notes are trimmed to the target changelog section', () => {
+  const notes = [
+    '# Changelog',
+    '',
+    '## [Unreleased]',
+    '',
+    '## [0.7.7] - 2026-12-07',
+    '',
+    '#### Changed',
+    '- 新内容',
+    '',
+    '## [0.7.6] - 2026-12-06',
+    '',
+    '- 旧内容',
+  ].join('\n')
+  const latest = '## [0.7.7] - 2026-12-07\n\n#### Changed\n- 新内容'
+
+  expect(latestVersionNotes(notes, '0.7.7')).toBe(latest)
+  expect(latestVersionNotes(notes, 'v0.7.7')).toBe(latest)
+  expect(latestVersionNotes(notes.replace(/\n/g, '\r\n'), '0.7.7')).toBe(latest)
+  expect(latestVersionNotes(notes, '0.7.6')).toBe('## [0.7.6] - 2026-12-06\n\n- 旧内容')
+  // 目标版本不在清单里时退回第一处版本标题，仍不会带出历史内容。
+  expect(latestVersionNotes(notes, '0.7.5')).toBe(latest)
+})
+
+test('notes without version headings are left intact', () => {
+  expect(latestVersionNotes('## English\n\n- notes', '0.7.7')).toBe('## English\n\n- notes')
+  expect(latestVersionNotes('', '0.7.7')).toBe('')
+  expect(latestVersionNotes(null, '0.7.7')).toBe('')
 })

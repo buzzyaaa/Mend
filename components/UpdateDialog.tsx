@@ -5,6 +5,7 @@ import { t } from 'nsh/i18n'
 import {
   closeUpdatePrompt,
   isShellOnlyUpdate,
+  latestVersionNotes,
   startUpdate,
   updateApp,
   updatePackage,
@@ -33,9 +34,10 @@ export function UpdateDialog() {
     const pending = preferences().pendingUpdateVersion
     return !ready() && pending !== '' && pending === version()
   }
-  const notes = () => (isPackage() ? updatePackage()?.notes : updateApp()?.notes)?.trim() ?? ''
   const version = () =>
     isPackage() ? (updatePackage()?.version ?? '') : (updateApp()?.version ?? '')
+  const notes = () =>
+    latestVersionNotes(isPackage() ? updatePackage()?.notes : updateApp()?.notes, version())
   const title = () =>
     isPackage()
       ? t('update.promptPackageTitle', { version: version() })

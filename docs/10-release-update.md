@@ -74,11 +74,13 @@ nsh certify --root keys/root.secret --key keys/release.pub \
 2. **compat**：先运行 `node scripts/ota-compat-check.mjs` 判定本次能否发 OTA。脚本比对当前 HEAD 与上一版 tag 的 `nsh.json` capabilities、`native/` 与 `core/` 的实质源码、TS/TSX 新增的裸模块 import 与全局 `fetch`、以及 `release.yml` 的 `NSH_VERSION`；任一有变则 `ota_eligible=false`（过滤掉 Cargo 里本 crate 的版本号递增，避免每次发版都误判）。结果作为 job output 传给 ot-package 与 manifest。
 3. **ot-package**：在 Windows 上运行 `nsh publish`，用 `NSH_RELEASE_KEY` / `NSH_RELEASE_CERT` 签名产出 `dist/com.mend.app-<build>.nshpkg`。**总是构建**，但是否进入 manifest / Release 由 compat 结果决定。签名密钥缺失时 job 直接失败。
 4. **package（CNB 变体，仍在 package job 内）**：每个平台除原版外再打一份——临时把 `nsh.json` 的 `updater` 从 `github` 改成 `url`（指向 CNB 的 **`latest.json`**，见下方签名约束），**不带 `--name`** 打包到 `dist-cnb` 后恢复 `nsh.json`，再把产物文件名改成 `Mend-cnb-<version>-<os>-<arch>.<ext>`（平台标识仍在末尾，`update-manifest` 能识别）。**不能传 `--name Mend.cnb`**：nsh 会把它同时用于包内可执行文件（`Mend.cnb/Mend.cnb.exe`），而更新器按运行中 app 的 `Mend.exe` 校验新包，安装时报 `the archive has no Mend.exe`；只改外部文件名、保持包内名称不变才能正常更新。CI 会断言 Windows 归档含 `Mend/Mend.exe`。**更新源会固化进 bundle 的 `nsh-updater.json`**，所以 CNB 版用户从 CNB 取整包更新。Windows 安装器同样编译两份：`Mend-<version>-setup.exe`（原版）与 `Mend-cnb-<version>-setup.exe`（CNB 版，`patch-installer.mjs` 第三参 `cnb`）。
-5. **manifest**：下载全部产物，用 `NSH_UPDATE_KEY` 运行两次 `nsh update-manifest`，生成**两份带签名的清单**。compat 放行时额外传 `--package dist/com.mend.app-<build>.nshpkg`，清单带 `package` 字段（OTA 可用）；否则不传，清单无 `package` 字段（只发整包）。node 校验脚本按 `PUBLISH_OTA` 断言 `package` 字段的有无，并校验平台包与 OTA 包 URL 形态：
+5. **manifest**：下载全部产物，先用 `node scripts/latest-changelog-notes.mjs CHANGELOG.md dist/update-notes.md <version>` 抽出**目标版本单节**，再用 `NSH_UPDATE_KEY` 运行两次 `nsh update-manifest --notes dist/update-notes.md`，生成**两份带签名的清单**。不要把整份 CHANGELOG 直接塞进清单——旧版 app 的更新弹窗会把历史版本一起滚出来（客户端也会按版本再裁一次，双保险）。compat 放行时额外传 `--package dist/com.mend.app-<build>.nshpkg`，清单带 `package` 字段（OTA 可用）；否则不传，清单无 `package` 字段（只发整包）。node 校验脚本按 `PUBLISH_OTA` 断言 `package` 字段的有无，并校验平台包与 OTA 包 URL 形态：
    - `latest.json`（+ `.sig`）：原版归档 `Mend-<version>-*`，下载 URL 相对清单位置（GitHub updater 从该 tag 的 Release 取包）。**只发 GitHub Release，不同步到 CNB。**
    - CNB 清单：CNB 归档 `Mend-cnb-*`，加 `--base-url https://cnb.cool/smybxg/Mend/-/releases/latest/download`，所有平台包地址都是 CNB 直链。生成到独立目录后复制三份：`dist/cnb/latest.json(.sig)`（发 CNB Release，**文件名必须是 `latest.json`**）、`dist/latest-cnb.json(.sig)`（发 GitHub 存档 + 兼容已装的 0.6.9 CNB 版固化地址）。三份清单字节相同，`cmp` 断言兜底。
    归档 glob 只收 `*.zip` / `*.tar.gz`，安装器不进清单（updater 只接受 zip/tar.gz）。密钥与 `publicKey` 不匹配时 nsh 只写 json 不写 `.sig` 却退出 0，job 里有四份文件的存在性断言兜底。
 6. **publish**：发布说明模板 `scripts/release-notes.md` 只有 `%{highlights}` 占位，不再有标题行；**更新简报与下载说明都分语言维护**：`scripts/release-highlights.{en,zh}.md` 与 `scripts/release-details.{en,zh}.md`，每次发版前更新这四份文件。manifest job 用 `scripts/render-release-notes.mjs <tag> <github-out> <cnb-out>` 渲染两份：GitHub 版 `dist/release-body.md`＝`## English` 英文整段在前、`## 中文` 中文整段在后（分段不混排），每段各自包含更新简报＋下载说明，`body_path` 读取；CNB 版 `dist/release-body-cnb.md`＝只有中文简报＋中文下载说明，通过 `release-body` artifact 下载后由 `sync-cnb-release.mjs` 以 `RELEASE_BODY_FILE` 写入（已有 Release 用 PATCH 更新 `body`）。用 `softprops/action-gh-release` 把两个版本的平台包、安装器、两份清单及其签名（以及 compat 放行时的 `.nshpkg`）都上传到该 tag 的 GitHub Release；`cnb-sync` 把产物 + **CNB 清单**同步到 CNB Release（CNB 上的 `latest.json` 是 CNB 清单，不是原版清单）。`icon-packs/` 下的两个完整图标包（`.json` 与 `.json.br`）也同时挂到两边的 Release，文件名固定，供设置页四个下载按钮使用（`releases/latest/download/<文件名>`）；它们不参与更新清单签名。
+
+若已发布版本的更新说明需要纠正（例如清单里误带了整份 CHANGELOG），手动触发 `.github/workflows/patch-release-notes.yml`，填 `tag`（如 `v0.7.7`）；版本标题默认取 tag 去 `v`，与 tag 里 CHANGELOG 不一致时另填 `version`。该工作流用 CI 的 `NSH_UPDATE_KEY` 按目标版本重签原版与 CNB 清单，覆盖 GitHub / CNB Release 上的 `latest.json` + `.sig` 与 `latest-cnb.json` + `.sig`，并逐项校验远端字节、签名和 `notes` 只含一个版本标题；平台包、安装器与发布说明不动。
 
 版本与构建号：`nsh package` 与 `nsh publish` 使用 tag 版本（去掉前缀 `v`）和 `github.run_number` 作为构建号；同一发布的整包与 OTA 包共用构建号。OTA 包是否进入清单由 compat 门禁决定（§7.1）。
 
@@ -96,8 +98,9 @@ nsh certify --root keys/root.secret --key keys/release.pub \
 nsh package . --target windows --app-version 0.4.1 --build 2 -o dist\windows
 nsh publish . --key local\keys\release.secret --cert keys\release.cert \
   --app-version 0.4.1 --build 2 --source-map file -o dist\com.mend.app-2.nshpkg
+node scripts/latest-changelog-notes.mjs CHANGELOG.md dist\update-notes.md 0.4.1
 nsh update-manifest dist\windows\*.zip \
-  --package dist\com.mend.app-2.nshpkg --notes CHANGELOG.md \
+  --package dist\com.mend.app-2.nshpkg --notes dist\update-notes.md \
   --key local\keys\update.secret -o dist
 ```
 
