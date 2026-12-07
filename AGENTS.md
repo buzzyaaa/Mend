@@ -22,6 +22,7 @@
 - 测试：`nsh test .`（native cargo test + TSX headless）；`cargo test --manifest-path core\Cargo.toml`；`npm run typecheck`。
 - 发布：`.github/workflows/release.yml` 打 `v*` tag 时构建 Windows/Linux/macOS 包、签名 OTA 包、生成签名 `latest.json` 并发布 GitHub Release，同步到 CNB Release。OTA 受 `scripts/ota-compat-check.mjs` 门禁控制：与上一版有 capabilities / native / 新 NSH 模块 / 宿主版本变更的版次只发整包（清单无 `package` 字段）；客户端另有跳版保护。0.6.17 曾因 capabilities 变更走 OTA 导致旧宿主启动失败，门禁与客户端保护就是为此加的。详见 `docs/10-release-update.md` §7.1。
 - 启动诊断（0.4.1）：`Vault.init` 前置探测数据目录/库文件写权限，不可写返回 `db_readonly`（含路径），Fatal 页显示实际数据库路径；不静默换库。详见 `docs/11-native-shell.md` §4。
+- 便携模式（免安装版）：发布包另出 `Mend-portable-<ver>-windows-x86_64.zip`，解压后 exe 同目录有 `data/` 即把全部业务数据放那里；安装版无 `data/`，仍用 `%APPDATA%\mend`。检测在 `native::service::portable_data_dir`，发布脚本 `scripts/build-portable-archive.mjs`，TSX 图标包目录取 `native.status().dataDir`。详见 `docs/11-native-shell.md` §4.3。
 
 ## 3. 硬性约束
 

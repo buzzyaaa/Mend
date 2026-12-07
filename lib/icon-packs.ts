@@ -84,13 +84,17 @@ function patchStatus(id: IconPackId, patch: Partial<IconPackStatus>): void {
 }
 
 function dataDir(): string {
-  const fromHost = typeof process !== 'undefined' ? process.dataDir : null
-  if (fromHost) return fromHost
+  // 原生 status() 给的是实际数据目录：便携模式下是应用旁的 data/，而宿主的
+  // process.dataDir 仍指向 %APPDATA%\mend。优先采信原生，图标包才会跟着库走。
+  // 启动早期 status() 可能还没就绪，回退到宿主目录 / UI 状态。
   try {
-    return native.status().dataDir || status().dataDir
+    const fromNative = native.status().dataDir
+    if (fromNative) return fromNative
   } catch {
-    return status().dataDir
+    // boot 之前原生尚未初始化，走下面的回退。
   }
+  if (typeof process !== 'undefined' && process.dataDir) return process.dataDir
+  return status().dataDir
 }
 
 function localPath(pack: (typeof ICON_PACKS)[number]): string {

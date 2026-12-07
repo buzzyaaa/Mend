@@ -97,13 +97,29 @@ fn backend() -> Result<MutexGuard<'static, Backend>, String> {
         .map_err(|_| coded("vault", "本地库状态锁已损坏，请重启应用"))
 }
 
-/// Resolve the app data directory. `nsh` gives `<data dir>/<app id>`, which on
-/// Windows is `%APPDATA%\\com.mend.app` — the same directory the previous
-/// Tauri build used, so an existing `mend.db` opens without migration.
+/// 便携模式：可执行文件同目录存在 `data/` 时，应用数据就放那里。
+///
+/// 只认「目录已存在」，不自动创建——安装版的可执行文件在 Program Files 下，
+/// 那里没有也不会有 `data/`，仍走宿主数据目录；解压即用的便携包附带 `data/`，
+/// 于是库、偏好、密钥、日志、图标包全部跟着应用目录走，拷走整个文件夹就是拷走
+/// 全部数据。`MEND_DATA_DIR` 显式覆盖时优先于便携目录（测试/调试说了算）。
+fn portable_data_dir() -> Option<PathBuf> {
+    portable_data_dir_from(std::env::current_exe().ok()?.parent()?)
+}
+
+/// 纯函数版，便于单测：给定可执行文件所在目录，data/ 已存在就返回它。
+fn portable_data_dir_from(exe_dir: &Path) -> Option<PathBuf> {
+    let dir = native_path(&exe_dir.join("data"));
+    dir.is_dir().then_some(dir)
+}
+
+/// Resolve the app data directory. `nsh` 按 `nsh.json` 的 `dataDir` 给出目录，
+/// Windows 上是 `%APPDATA%\mend`。旧 Tauri 目录 `%APPDATA%\com.mend.app` 里的
+/// 库由 `migrate_legacy_data_dir` 在启动时一次性迁入。
 ///
 /// 不在这里处理 `MEND_DATA_DIR`：显式参数（单测直接调 `init_sync`）必须说到做到。
 /// 开发/调试的目录覆盖由 `init`（应用唯一入口）先取 `env_data_dir_override()`，
-/// 详见 `env_data_dir_override` 的注释。
+/// 详见 `env_data_dir_override` 的注释。便携目录同样只在 `init` 里判断。
 fn resolve_data_dir(provided: Option<String>) -> Result<PathBuf, String> {
     if let Some(dir) = provided
         .as_deref()
@@ -121,21 +137,23 @@ fn resolve_data_dir(provided: Option<String>) -> Result<PathBuf, String> {
     ))
 }
 
-/// 当前进程是否运行在「隔离数据目录」下（开发/调试，`MEND_DATA_DIR` 等指定）。
+/// 当前进程是否运行在「隔离数据目录」下（开发/调试 `MEND_DATA_DIR`，或便携模式）。
 ///
-/// 凡是**落在整机共享位置**的副作用（开机自启的登录项之类）都要先问这一句：
-/// 开发宿主不能改正式版的这些状态。库文件、偏好、更新状态本身已经跟着数据目录
-/// 走了，不需要额外判断。
+/// 凡是**落在整机共享位置**的副作用（开机自启的登录项、OTA 投递到
+/// `com.mend.app/updates` 之类）都要先问这一句：开发宿主不能改正式版的状态，
+/// 便携版也不该往整机写东西。库文件、偏好、更新状态本身已跟着数据目录走，
+/// 不需要额外判断。
 pub fn isolated() -> bool {
-    env_data_dir_override().is_some()
+    env_data_dir_override().is_some() || portable_data_dir().is_some()
 }
 
 /// 开发者/测试用的数据目录覆盖：`MEND_DATA_DIR`（测试与调试约定）或历史别名
 /// `MEND_DEV_DATA_DIR`，任一个非空即视为「显式指定」。
 ///
-/// 为什么要在 `init` 里先看它：宿主给的 `process.dataDir` 在正式包与 `nsh dev`
-/// 里是同一个 `%APPDATA%\com.mend.app`，先采信它就等于让开发窗口读写正式库，
-/// `MEND_DATA_DIR` 也就只在 headless（没有 `dataDir`）时才有机会生效。
+/// 为什么要在 `init` 里先看它：正式包里 `process.dataDir` 已按 `nsh.json` 的
+/// `dataDir` 指向 `%APPDATA%\mend`（`storage.json` / 日志 / 更新缓存也跟着走），
+/// 但 `nsh dev` 宿主仍按应用 id 给 `%APPDATA%\com.mend.app`。先采信宿主目录
+/// 就等于让开发窗口读写正式库，`MEND_DATA_DIR` 也就只在 headless 时才有机会生效。
 fn env_data_dir_override() -> Option<PathBuf> {
     ["MEND_DATA_DIR", "MEND_DEV_DATA_DIR"]
         .iter()
@@ -188,8 +206,8 @@ fn ensure_writable_data_dir(dir: &Path, db_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// 依次尝试的数据目录列表。第一个是 nsh 提供 / 配置的目录（Windows 上通常是
-/// `%APPDATA%\\com.mend.app`）；其余是逐步“兜底”的位置。每个目录在使用前都会
+/// 依次尝试的数据目录列表。第一个是 nsh 提供 / 配置的目录（正式包 Windows 上
+/// 是 `%APPDATA%\mend`）；其余是逐步“兜底”的位置。每个目录在使用前都会
 /// 用 `prepare_dir` 实际探测是否可写，因此当前进程写不了某个目录（例如
 /// `%APPDATA%` 带着限制性 ACL，或 `nsh dev` 宿主以 Low 完整性级别运行、无法写
 /// 入任何 Medium 级别的用户目录）时会被直接跳过，而不是让整个启动失败。
@@ -877,9 +895,11 @@ pub async fn open_logs_dir() -> Result<(), String> {
 pub fn init_sync(data_dir: Option<String>) -> Result<VaultStatus, String> {
     let primary = resolve_data_dir(data_dir)?;
     // 显式指定的目录就是唯一候选：不可写时报错而不是悄悄换到别的目录（见
-    // candidate_data_dirs 的注释）。判断标准是「这次要用的目录正是环境变量指的
-    // 那一个」，所以单测直接传自己临时目录时仍按老规则兜底。
-    let explicit = env_data_dir_override().is_some_and(|dir| dir == primary);
+    // candidate_data_dirs 的注释）。环境变量覆盖与便携目录都算显式——便携包
+    // 的 data/ 不可写时若静默兜到 LocalLow，用户拷走文件夹就丢了库，比启动
+    // 失败更危险。单测直接传临时目录时仍按老规则兜底。
+    let explicit = env_data_dir_override().is_some_and(|dir| dir == primary)
+        || portable_data_dir().is_some_and(|dir| dir == primary);
     let candidates = candidate_data_dirs(&primary, explicit);
 
     // 依次探测候选目录，使用第一个真正可写的；配置目录不可写时回退并把已有
@@ -2698,18 +2718,23 @@ pub async fn restore_backup(path: String, password: String) -> Result<RestoreInf
 pub async fn init(data_dir: Option<String>) -> Result<VaultStatus, String> {
     // 系统代理 → 环境变量：必须在任何 fetch（检查更新）之前，见 system_proxy 模块注释。
     crate::system_proxy::apply();
-    // 环境变量（开发/调试隔离库）先于宿主目录：`process.dataDir` 在正式包与
-    // `nsh dev` 里是同一个 `%APPDATA%\com.mend.app`，先采信它就等于让开发窗口
-    // 读写正式库，`MEND_DATA_DIR` 也就只在 headless 时才有机会生效。
+    // 优先级：MEND_DATA_DIR（开发/测试硬覆盖）> 便携目录 > 宿主 dataDir。
+    // `nsh dev` 宿主的 `process.dataDir` 按应用 id 落 `%APPDATA%\com.mend.app`，
+    // 与正式包的 `%APPDATA%\mend` 不同；先采信宿主目录会让开发窗口读写正式库。
     let resolved = match env_data_dir_override() {
         Some(dir) => dir,
-        None => {
-            let dir = resolve_data_dir(data_dir)?;
-            // 只在实际启动时迁移：单测直接调 `init_sync` 传的临时目录不该把
-            // 正式库（及其库文件指针）复制进测试环境。
-            migrate_legacy_data_dir(&dir);
-            dir
-        }
+        None => match portable_data_dir() {
+            // 便携目录是「随应用走」的独立库：不把整机正式库迁进来，
+            // 否则拷走便携包时会带上别人的数据。用户要换库可在设置里自选。
+            Some(dir) => dir,
+            None => {
+                let dir = resolve_data_dir(data_dir)?;
+                // 只在实际启动时迁移：单测直接调 `init_sync` 传的临时目录不该把
+                // 正式库（及其库文件指针）复制进测试环境。
+                migrate_legacy_data_dir(&dir);
+                dir
+            }
+        },
     };
     init_sync(Some(resolved.display().to_string()))
 }
@@ -3078,6 +3103,28 @@ mod tests {
         fs::write(old_dir.join("mend.db"), b"older-vault").unwrap();
         migrate_legacy_data_dir_from(&old_dir, &new_dir);
         assert_eq!(fs::read(new_dir.join("mend.db")).unwrap(), b"new-vault");
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn portable_data_dir_requires_existing_data_folder() {
+        let base = std::env::temp_dir().join(format!("mend-portable-{}", Uuid::new_v4()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+
+        // 没有 data/：安装版场景，返回 None，走宿主数据目录。
+        assert_eq!(portable_data_dir_from(&base), None);
+
+        // data/ 是文件而不是目录：同样不认，避免误触发便携模式。
+        fs::write(base.join("data"), b"not a dir").unwrap();
+        assert_eq!(portable_data_dir_from(&base), None);
+        fs::remove_file(base.join("data")).unwrap();
+
+        // 真正的 data/ 目录：返回规范化后的路径。
+        fs::create_dir_all(base.join("data")).unwrap();
+        let expected = native_path(&base.join("data"));
+        assert_eq!(portable_data_dir_from(&base), Some(expected));
 
         let _ = fs::remove_dir_all(&base);
     }

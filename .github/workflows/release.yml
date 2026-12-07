@@ -170,6 +170,22 @@ jobs:
           Remove-Item -Recurse -Force $tmp
           Get-Item $zip.FullName | Select-Object Name, Length
 
+      # 便携包：解压即用，数据写在 exe 旁边的 data/。做法是在同一份 Mend/ 目录里
+      # 放一个 data/README.txt（便携模式的触发条件 = data/ 目录存在），再单独打
+      # 一个 zip。名字用 Mend-portable- 而非 Mend-<数字>-，避开 update-manifest 的
+      # `Mend-[0-9]*` glob，不会被当成更新包签进 latest.json；安装器则在另一
+      # step 编译，打完便携包就删掉 data/，所以安装版不带标记、仍用 %APPDATA%\mend。
+      - name: Build portable Windows archive
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:APP_SEMVER
+          if (-not $version) { throw 'APP_SEMVER is not set' }
+          node scripts/build-portable-archive.mjs `
+            'dist/Mend' "dist/Mend-portable-$version-windows-x86_64.zip"
+          Get-ChildItem -Path dist -Filter 'Mend-portable-*.zip' | Select-Object Name, Length
+
       - name: Upload ${{ matrix.target }} update archive
         uses: actions/upload-artifact@v6
         with:

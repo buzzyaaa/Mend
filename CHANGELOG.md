@@ -7,6 +7,11 @@
 
 ## [Unreleased]
 
+## [0.7.8] - 2026-12-07
+
+#### Added
+- **免安装便携版**：发版新增 `Mend-portable-<版本>-windows-x86_64.zip`，解压即用。可执行文件同目录存在 `data/` 时，密码库、偏好、设备密钥、图标包、日志全部写在应用旁边，拷走整个文件夹即拷走全部数据；删掉 `data/` 退回 `%APPDATA%\mend` 的普通模式。nsh 宿主自身的 `storage.json` 与更新缓存仍在用户目录。README 中英文补齐了下载入口与使用步骤；`scripts/build-portable-archive.mjs` 负责产出便携包，普通更新包与安装器不受影响。详见 `docs/11-native-shell.md` §4.3。
+
 #### Changed
 - **更新确认弹窗只显示当前版本内容**：更新清单携带整份 CHANGELOG 时按目标版本裁切，历史版本不再一起出现在弹窗里；发版流水线也改为只把目标版本单节写进清单，新旧客户端双保险。
 

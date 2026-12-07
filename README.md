@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Platform: Windows / macOS / Linux](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey.svg)](#)
-[![Version](https://img.shields.io/badge/Version-0.7.7-green.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.7.8-green.svg)](./CHANGELOG.md)
 
 English | [简体中文](./README.zh-CN.md)
 
@@ -38,6 +38,7 @@ Mend is a local-first, offline, encrypted personal password manager. It is built
 
 - [GitHub Releases](https://github.com/buzzyaaa/Mend/releases/latest) — primary source; in-app updates and OTA also use GitHub.
 - [CNB mirror](https://cnb.cool/smybxg/Mend/-/releases) — China mirror with identical artifacts, recommended for users in mainland China.
+- **Want the no-install edition?** On the latest Release page, download **`Mend-portable-<version>-windows-x86_64.zip`** from the assets — that is the portable build. The CNB Release carries the same file. See [Windows portable archive](#windows-portable-archive--fully-self-contained) for how to use it.
 
 ## <img src="./docs/support/Sticker%20logo.gif" width="32" alt=""> Support
 
@@ -57,12 +58,31 @@ Every `v*` tag triggers `.github/workflows/release.yml`, which builds for Window
 
 | File | Purpose |
 | --- | --- |
-| `Mend-0.6.10-windows-x86_64.zip` | Windows portable copy. This is the **app-update** archive: the updater downloads it, replaces the app and restarts. |
+| `Mend-0.6.10-windows-x86_64.zip` | Windows app archive. This is the **app-update** archive: the updater downloads it, replaces the app and restarts. Data still lives in `%APPDATA%\mend`; for a truly self-contained copy use the portable archive below. |
 | `Mend-0.6.10-linux-x86_64.tar.gz` | Linux build. Same role as the Windows zip; ships as `tar.gz` to keep the executable bit. |
 | `Mend-0.6.10-macos-aarch64.tar.gz` / `Mend-0.6.10-macos-x86_64.tar.gz` | macOS builds for Apple Silicon / Intel, respectively. |
 | `Mend-cnb-0.6.10-<os>-<arch>.<ext>` | Identical build, but the update source (`updater.url`) is baked in as the CNB manifest. These users receive updates and OTA from CNB instead of GitHub. |
 
 The `Mend.exe` inside the zip keeps a fixed filename (no version) on purpose — automatic updates and shortcuts rely on it. Only archive files (`.zip` / `.tar.gz`) participate in app updates; installers are not accepted by the updater.
+
+### Windows portable archive — fully self-contained
+
+| File | Purpose |
+| --- | --- |
+| `Mend-portable-0.6.10-windows-x86_64.zip` | **This is the no-install / portable edition.** It ships with a `Mend/data/` folder; when that folder exists, Mend keeps its vault, preferences, keys, icon packs and logs beside `Mend.exe` instead of `%APPDATA%\mend`. |
+
+**How to use it**
+
+1. Download `Mend-portable-<version>-windows-x86_64.zip` from the [latest Release](https://github.com/buzzyaaa/Mend/releases/latest) (or the CNB mirror) and extract it to a **writable** folder such as `D:\Mend` or a USB stick. Do not put it in `C:\Program Files` or on a read-only drive — Mend needs to write into `data/` and otherwise refuses to start with `db_readonly`.
+2. Double-click `Mend.exe`. No installer and no registry entries. The vault is created at `Mend\data\mend.db`; preferences, device keys, icon packs and logs go into the same folder. Settings shows the data path actually in use.
+3. To move to another computer, copy the whole `Mend` folder — data included — and run `Mend.exe` there. To return to the normal per-user mode, back up the vault and delete the `data/` folder.
+4. Already have a vault in normal Mend? Copy its `mend.db` into `Mend\data\` before the first launch. Portable mode never auto-migrates the machine-wide vault, so the two copies stay independent.
+
+**Notes**
+
+- The portable zip is a **separate download, not an update channel** — the in-app updater never picks it as an update. A full-archive update applied from inside the app overwrites the application files but keeps `data/`; to upgrade manually, extract the new portable zip over the old folder.
+- The nsh host still keeps its own `storage.json` and update cache under the user profile; only Mend's business data moves into `data/`. OTA code packages are not delivered in portable mode (no HKCU autostart entry, no machine-wide update drop), while full-archive updates still work.
+- The vault encrypts field values, but titles, URLs and categories are stored in clear text — don't leave the portable `data/` folder somewhere others can read it.
 
 ### Windows installers — optional, manual download
 
@@ -87,7 +107,7 @@ The installer is **a separate channel from automatic updates** — it is simply 
 | `latest-cnb.json` + `latest-cnb.json.sig` | Byte-identical CNB manifest kept on GitHub as an archive and for compatibility with the already-released 0.6.9 CNB build, which hard-codes that filename. On the CNB Release the **same content is published as `latest.json`** (nsh fixes the signature path to `<manifest dir>/latest.json.sig`, regardless of the manifest name). |
 | `cnb/latest.json` + `cnb/latest.json.sig` | Staging copy uploaded to the CNB Release as `latest.json`. All URLs in it point at CNB direct-download links, so CNB users never contact GitHub for updates. |
 
-> **Which file should I download?** Windows users who want a normal installed app take `Mend-<version>-setup.exe`; a plain `Mend.exe` you can unzip anywhere is inside the Windows zip. Linux / macOS users take the matching `.tar.gz`. Everything else (`.nshpkg`, `latest.json`, `.sig`) is fetched automatically by the app — you never need to download it by hand. Pick a `Mend-cnb-*` artifact if you prefer CNB as the update source; all other artifacts use GitHub.
+> **Which file should I download?** Windows: `Mend-<version>-setup.exe` for a normal installed app, or **`Mend-portable-<version>-windows-x86_64.zip`** for the no-install edition that carries its data with it. Linux / macOS: the matching `.tar.gz`. Everything else (`.nshpkg`, `latest.json`, `.sig`) is fetched automatically by the app — you never need to download it by hand. Pick a `Mend-cnb-*` artifact if you prefer CNB as the update source; all other artifacts, including the portable zip, use GitHub.
 
 ### Signing keys (in the source tree, not shipped)
 

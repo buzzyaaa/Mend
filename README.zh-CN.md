@@ -34,6 +34,7 @@ Mend 是一款本地离线、存盘加密的个人密码管理器，基于 **Nat
 
 - [GitHub Releases](https://github.com/buzzyaaa/Mend/releases/latest)：主发布源；应用内更新与 OTA 也走 GitHub。
 - [CNB 镜像](https://cnb.cool/smybxg/Mend/-/releases)：国内下载镜像，产物与 GitHub Release 完全一致，推荐中国大陆用户使用。
+- **想用免安装版？** 在最新 Release 页面的资产里下载 **`Mend-portable-<版本>-windows-x86_64.zip`**，这个就是便携版；CNB Release 上也有同一个文件。用法见下面的 [Windows 免安装便携包](#windows-免安装便携包解压即用)。
 
 ## <img src="./docs/support/Sticker%20logo.gif" width="32" alt=""> 支持
 
@@ -53,12 +54,31 @@ Mend 是一款本地离线、存盘加密的个人密码管理器，基于 **Nat
 
 | 文件 | 作用 |
 | --- | --- |
-| `Mend-0.6.10-windows-x86_64.zip` | Windows 便携版。也是**整包更新**用的归档：更新器下载它、替换应用后重启。 |
+| `Mend-0.6.10-windows-x86_64.zip` | Windows 应用归档。也是**整包更新**用的归档：更新器下载它、替换应用后重启；数据仍在 `%APPDATA%\mend`。想让数据跟应用一起走请用下面的便携包。 |
 | `Mend-0.6.10-linux-x86_64.tar.gz` | Linux 构建包，作用同上；用 `tar.gz` 是为了保留可执行位。 |
 | `Mend-0.6.10-macos-aarch64.tar.gz` / `Mend-0.6.10-macos-x86_64.tar.gz` | 分别是 Apple Silicon / Intel 的 macOS 构建包。 |
 | `Mend-cnb-0.6.10-<系统>-<架构>.<后缀>` | 与上面同一份构建，但把更新源（`updater.url`）固化成 CNB 清单。装了这个版本的用户从 CNB 而非 GitHub 取更新与 OTA。 |
 
 zip 里的 `Mend.exe` 故意保持固定文件名（不带版本号）——自动更新和快捷方式都依赖它。只有归档文件（`.zip` / `.tar.gz`）参与应用更新，安装器不进清单。
+
+### Windows 免安装便携包（解压即用）
+
+| 文件 | 作用 |
+| --- | --- |
+| `Mend-portable-0.6.10-windows-x86_64.zip` | **这个就是免安装便携版。** 包内带一个 `Mend/data/` 文件夹；只要它存在，密码库、偏好、设备密钥、图标包、日志就写在 `Mend.exe` 旁边，而不是 `%APPDATA%\mend`。 |
+
+**怎么用**
+
+1. 从[最新 Release](https://github.com/buzzyaaa/Mend/releases/latest)（或 CNB 镜像）下载 `Mend-portable-<版本>-windows-x86_64.zip`，解压到**可写**目录，例如 `D:\Mend` 或 U 盘。不要放进 `C:\Program Files` 或只读盘——Mend 要能写 `data/`，否则会以 `db_readonly` 拒绝启动。
+2. 双击 `Mend.exe` 即可，无需安装、不写注册表。首次启动会在 `Mend\data\mend.db` 建库，偏好、设备密钥、图标包、日志也在同一目录；设置页能看到实际使用的数据目录。
+3. 换电脑时把整个 `Mend` 文件夹（含 `data/`）拷过去，直接运行 `Mend.exe`；想退回普通模式，先备份密码库再删掉 `data/`。
+4. 已在普通版里有密码库？首次启动前把它的 `mend.db` 复制进 `Mend\data\` 即可带走。便携模式不会自动迁移整机正式库，两份数据保持独立。
+
+**注意**
+
+- 便携 zip 是**独立下载，不是更新通道**——应用内更新器不会把它当更新包。应用里触发的整包更新只覆盖程序文件、保留 `data/`；手动升级时把新便携包解压覆盖旧文件夹即可。
+- nsh 宿主自己的 `storage.json` 和更新缓存仍在用户目录，只有 Mend 的业务数据进 `data/`。便携模式不投递 OTA 代码包（不写 HKCU 自启、不往整机目录投包），整包更新仍可用。
+- 库文件里字段值已加密，但标题、网址、分类仍是明文——不要把便携包的 `data/` 放在别人能读到的位置。
 
 ### Windows 安装器（可选，手动下载）
 
@@ -83,7 +103,7 @@ zip 里的 `Mend.exe` 故意保持固定文件名（不带版本号）——自�
 | `latest-cnb.json` + `latest-cnb.json.sig` | 与 CNB 清单字节一致，留在 GitHub 作存档，并兼容已发布的 0.6.9 CNB 版（它把文件名写死为这个）。在 CNB Release 上，**同样内容以 `latest.json` 发布**——nsh 把签名路径写死为「清单所在目录/`latest.json.sig`」，与清单名无关。 |
 | `cnb/latest.json` + `cnb/latest.json.sig` | 上传到 CNB Release 时改名为 `latest.json` 的暂存副本，里面所有下载地址都是 CNB 直链，CNB 用户更新全程不接触 GitHub。 |
 
-> **我该下载哪个？** Windows 想要常规安装的应用就下 `Mend-<版本>-setup.exe`；想要解压即用的 `Mend.exe` 就在 Windows zip 里。Linux / macOS 下对应的 `.tar.gz`。其余 `.nshpkg`、`latest.json`、`.sig` 都由应用自动获取，无需手动下载。想用 CNB 作为更新源就选 `Mend-cnb-*` 开头的产物，其余产物走 GitHub。
+> **我该下载哪个？** Windows 想要常规安装的应用就下 `Mend-<版本>-setup.exe`；想要解压即用、数据跟着走的免安装版就下 **`Mend-portable-<版本>-windows-x86_64.zip`**。Linux / macOS 下对应的 `.tar.gz`。其余 `.nshpkg`、`latest.json`、`.sig` 都由应用自动获取，无需手动下载。想用 CNB 作为更新源就选 `Mend-cnb-*` 开头的产物，其余产物（包括便携包）走 GitHub。
 
 ### 签名密钥（在源码里，不随包发布）
 

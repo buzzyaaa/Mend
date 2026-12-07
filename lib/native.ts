@@ -18,9 +18,9 @@ import type {
   VaultStatus,
 } from './types'
 
-/** `process.dataDir` is the per-app directory nsh gives us. Passing it
- * explicitly keeps the old Tauri data directory (`%APPDATA%\com.mend.app`)
- * as the single source of truth on every platform. */
+/** `process.dataDir` 是 nsh 给出的应用数据目录：正式包按 `nsh.json` 的 `dataDir`
+ * 落在 `%APPDATA%\mend`，`nsh dev` 宿主按应用 id 落在 `%APPDATA%\com.mend.app`。
+ * 显式传给 `Vault.init`，让所有平台都以它为唯一数据目录来源。 */
 export function initVault(): Promise<VaultStatus> {
   const dir = typeof process !== 'undefined' ? process.dataDir : null
   return Vault.init(dir ?? null)

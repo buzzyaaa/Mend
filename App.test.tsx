@@ -37,7 +37,7 @@ test('does not hardcode a development data directory on boot', async () => {
 })
 
 // 偏好持久化：boot() 在 `Vault.init` 之后从数据目录读回偏好（原生 `Vault.loadPreferences`，
-// 不再用 nsh Storage —— 它写的 `%APPDATA%\storage.json` 在低权限进程下写不进去）。
+// 不再用 nsh Storage —— 它写的宿主数据目录 `storage.json` 在低权限进程下写不进去）。
 // 测试默认系统语言是 en-US，种下 zh-CN 后首屏就是中文，才能证明偏好真的被应用。
 test('applies saved language preference on boot', async () => {
   const app = await open(

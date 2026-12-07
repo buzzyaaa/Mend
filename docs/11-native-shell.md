@@ -61,15 +61,27 @@ SQLite 单文件（应用层字段加密）
 - 数据库仍为 `mend.db`。旧目录（`%APPDATA%\com.mend.app` 等平台应用数据目录下的同名文件夹）里的库及偏好、设备密钥、图标包在首次启动时由原生层递归复制进新目录（不覆盖新目录已有文件），无需迁移向导；`MEND_DATA_DIR` 显式指定的隔离库不参与迁移。
 - 旧 `.mendbak` 格式未变，现在作为「数据备份」压缩包的内部加密片段使用；库文件格式（schema v4）未变，旧数据直接可用。
 - 手机端由宿主提供 `process.dataDir`；若平台不提供目录，`Vault.init` 返回明确错误而不是静默新建库。
-- **数据目录优先级**（`resolve_data_dir`）：`MEND_DATA_DIR`（历史别名 `MEND_DEV_DATA_DIR`）> 宿主的 `process.dataDir` > `data_dir()`。环境变量是**硬覆盖**，一旦设置就只认它，不再走兜底候选（见 §4.2），避免"指定了隔离库却静默落到别处"。
+- **数据目录优先级**（`init`）：`MEND_DATA_DIR`（历史别名 `MEND_DEV_DATA_DIR`）> 便携目录 > 宿主的 `process.dataDir` > `data_dir()`。环境变量是**硬覆盖**，一旦设置就只认它，不再走兜底候选（见 §4.2），避免"指定了隔离库却静默落到别处"。
 - **开发隔离（`npm run dev`）**：开发宿主的 `process.dataDir` 仍按应用 id 落在 `%APPDATA%\com.mend.app`，而正式包用 `dataDir` 指向 `%APPDATA%\mend`；两边不同，开发隔离分三层，缺一层就会漏：
   1. 数据目录 —— `scripts/dev.mjs` 注入 `MEND_DATA_DIR=<仓库>\.tmp\dev-appdata\mend`（原生 `init` 里的 `env_data_dir_override` 优先采信）：库文件、`preferences.json`、device key、`updates/`。
   2. 宿主自身状态 —— 窗口边界（`nsh.window:main`）、nsh Storage（`storage.json`）、日志、更新包都写在宿主数据目录里，只改 `MEND_DATA_DIR` 拦不住；Windows 上把子进程的 `APPDATA` 指到 `<仓库>\.tmp\dev-appdata`（Linux 用 `XDG_DATA_HOME`），整棵应用目录随之搬过去（库文件等落在 `.tmp\dev-appdata\mend`，宿主的 `storage.json` 仍按 id 落在 `.tmp\dev-appdata\com.mend.app`，正式目录没有新增文件；`NSH_DEV_APP_DIR` 无效，那是给移动端模拟器用的）。macOS 的路径挂在 `HOME` 下，改 `HOME` 会连 cargo/git 一起搬，因此只做第 1、3 层。
+     - **正式包不要按上面这段推断**：正式包的宿主数据目录由 `nsh.json` 的 `dataDir` 决定，`storage.json`、日志、`updates/` 下载缓存**都在 `%APPDATA%\mend`**（已实测），不写 `com.mend.app`。`com.mend.app` 下唯一还剩的是 `updates/` 投递目录——nsh 启动器 `updates::launch()` 写死从 `support_dir/<app id>/updates` 读，由 `stage_package_for_launch()` 在重启前投递，见 `10-release-update.md` §7.2。**这是框架行为，不是数据目录没改干净。**
   3. 整机共享副作用 —— 开机自启的登录项名字固定（Windows `HKCU\...\Run` 的 `Mend`），开发宿主写它就会顶掉正式版的自启；`service::isolated()`（= 数据目录被环境变量覆盖）为真时 `autostart` 的读与写都是空操作。
   三者都落在 `.gitignore` 的 `/.tmp/` 里；`npm run dev:raw` 同样注入（只跳过进程/会话清理）。
 - **写权限自检**：`Vault.init` 在打开 SQLite 之前先探测数据目录与已存在库文件的写权限；不可写时返回 `db_readonly|...`（消息含路径），UI 按 `lib/errors.ts` 映射为中英文操作指引，不把 SQLite 底层的 `readonly` / `cannot open` 错误直接抛给用户。
 - **不静默换库**：数据目录不可写时只报错，不回退到别的位置新建库。密码管理器静默换库会让人误判为数据丢失，比启动失败更危险。
 - **验收口径**：首次启动（无库）、已有库启动、锁定/解锁、条目写入都必须在**真实应用数据目录**下验证；`MEND_DATA_DIR` 隔离的测试库只覆盖逻辑，不能替代真实目录的写权限验证。
+
+### 4.3 便携模式（免安装版）
+
+发布包另出一份 `Mend-portable-<ver>-windows-x86_64.zip`，解压即用，数据写在 exe 旁边的 `data/`，拷走整个文件夹即拷走全部数据。
+
+- **触发条件**：可执行文件同目录存在 `data/` **目录**（`native::service::portable_data_dir`）。只认已存在的目录、不自动创建，所以安装版（Program Files 下无 `data/`）仍走 `%APPDATA%\mend`。便携包由 `scripts/build-portable-archive.mjs` 在打包目录里临时放入 `data/README.txt` 后单独打 zip，打完即删 `data/`，不污染更新包与安装器。`MEND_DATA_DIR` 显式设置时优先于便携目录。
+- **便携目录下放**：`mend.db`、`preferences.json`、`device-unlock-*.key`、`vault-location.json`、`icon-packs/`、`logs/`、`backup-location.json`——即所有由原生层读写的业务数据。切换库、备份恢复、最近库列表等逻辑都不改，只是基目录换了。例外：更新包下载缓存由 nsh 的 JS updater 写进 `process.dataDir`（仍是 `%APPDATA%\mend\updates`），不在便携目录里；便携版本身不依赖它。
+- **不做的事**：便携库**不**从 `%APPDATA%\mend` 或旧 `com.mend.app` 自动迁移（避免把整机正式库拷进便携包）；要带数据就整库文件复制进 `data/`，或在设置里自选库文件。`service::isolated()` 在便携模式下为真，`autostart` 与 OTA 投递（`stage_package_for_launch`）都是空操作——便携版不写 HKCU 登录项、不往 `com.mend.app/updates` 投包，OTA 代码包会报「投递失败」而不重启（不会假成功）。整包更新仍走 updater，下载的新归档解压覆盖应用文件、保留 `data/`；便携 zip 本身不进更新清单，是独立下载选项。
+- **TSX 侧图标包**：`lib/icon-packs.ts` 的 `dataDir()` 优先取 `native.status().dataDir`（实际数据目录），便携模式才不会把图标包下到 `%APPDATA%\mend`；`nsh.json` 的 `capabilities.fs` 相应授权了 `${pluginDir}/data/icon-packs`。
+- **不可写时的行为**：便携目录是显式目录，不可写就报 `db_readonly`，**不**兜底到 `LocalLow` 等位置——静默换库会让用户以为数据还在便携包里，比启动失败更危险。常见坑：解压到 `C:\Program Files` 或只读 U 盘。
+- **安全提示**：库里标题/网址/分类是明文的（见 §1），便携数据目录不要放在公共或不信任的位置；`data/README.txt` 里写了这条提醒。
 
 ### 4.1 库文件位置（用户自选）
 

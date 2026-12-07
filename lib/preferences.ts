@@ -186,9 +186,10 @@ export function applyPreferences(next: Preferences): void {
  *  偏好文件就放在解析出来的数据目录里）。失败一律回退默认值，
  *  绝不让偏好问题阻断启动或把应用推进 Fatal 页。
  *
- *  为什么不用 nsh 的 `Storage`：它把 `storage.json` 写到
- *  `%APPDATA%\com.mend.app`，而被系统以更低权限启动的进程永远写不进去
- *  （写入失败只会进日志），表现为「设置里的语言/主题重启后又变回去」。
+ *  为什么不用 nsh 的 `Storage`：它把 `storage.json` 写到宿主数据目录
+ *  （正式包 `%APPDATA%\mend`，`nsh dev` 宿主 `%APPDATA%\com.mend.app`），
+ *  而被系统以更低权限启动的进程永远写不进去（写入失败只会进日志），
+ *  表现为「设置里的语言/主题重启后又变回去」。
  *  数据目录是应用自己解析、并且已经验证过可写的位置。 */
 export async function loadPreferences(): Promise<Preferences> {
   let next = { ...DEFAULTS }
