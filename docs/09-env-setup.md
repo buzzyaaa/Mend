@@ -136,12 +136,13 @@ scripts\run-detached.cmd cargo test --manifest-path core\Cargo.toml
 scripts\run-detached.cmd cargo clean --manifest-path core\Cargo.toml
 ```
 
-- 内部流程：生成包装脚本 → `schtasks` 建一次性任务并在当前用户会话触发 → 轮询退出码文件 → 打印 `out.log` → 删除任务 → 返回被包装命令的退出码。超时返回 `124`（默认 1800 秒，用 `MEND_DETACHED_TIMEOUT` 覆盖），用法错误 `2`，建任务失败 `3`。
+- 内部流程：生成包装脚本 + 隐藏启动器 → `schtasks` 建一次性任务并在当前用户会话触发 → 轮询退出码文件 → 打印 `out.log` → 删除任务 → 返回被包装命令的退出码。超时返回 `124`（默认 1800 秒，用 `MEND_DETACHED_TIMEOUT` 覆盖），用法错误 `2`，建任务失败 `3`。
 - 调用方显式设置的 `MEND_DATA_DIR` / `CARGO_TARGET_DIR` / `CARGO_HOME` / `RUSTC_WRAPPER` / `MEND_USE_SCCACHE` 会带进任务环境；其余来自用户的注册表环境变量（与你自己开终端一致，nsh、cargo、node 都在）。
 - 日志落在 `.tmp\detached\<id>\out.log`（已 gitignore），超过 1 天的旧目录由独立进程顺手清掉，不进回收站。
 - 命令行里有管道/重定向时，自己包一层 `cmd /c "..."`。
 - 前台常驻进程（`npm run dev`、`nsh dev`）不要走这里，它需要交互式窗口，人自己开终端。
 - 该脚本是 **UTF-8 + 纯 ASCII 内容 + CRLF**（2026-12-07 起）：cmd 在任何代码页下都能正确解析，中文说明另立在 `scripts/run-detached.md`。LF 换行会把多行并成一行，改它时保持 CRLF（.gitattributes 已固定 *.cmd eol=crlf）。
+- **不弹窗**：任务动作是 `wscript.exe //nologo //B hidden.vbs`，VBS 用 `WScript.Shell.Run "cmd /c ""<run.cmd>""", 0, True` 以窗口样式 0 拉起包装脚本；没有 VBScript 时退回 `conhost.exe --headless cmd /c "<run.cmd>"`。原实现的 `schtasks /tr "cmd /c ..."` 每次都会弹出一个空白的 Windows Terminal / cmd 窗口压在用户界面上（2026-12-07 实测：直接 `cmd /c` 触发 2 个终端类窗口，隐藏启动 0 个），改法时不要退回裸 `cmd /c`。
 - **输出乱码**与脚本编码无关：PowerShell 5.1 调用外部命令时按系统 ANSI 代码页（中文系统 GBK/936）解码 stdout，把 UTF-8 的 `✓` 等解成 `鉁?`。调用前先设 `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8` 与 `$OutputEncoding = [System.Text.Encoding]::UTF8` 即可正常显示，详见 `scripts/run-detached.md`。
 
 - 自检方式：跑之前记下 `(Get-ChildItem F:\`$Recycle.Bin -Recurse -Force -Filter '$I*').Count`，跑完再取一次，应当不增长。

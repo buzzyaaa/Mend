@@ -28,6 +28,12 @@ scripts\run-detached.cmd npm run typecheck
 
 返回值：被包装命令的退出码；超时 `124`；创建任务失败 `3`；用法错误 `2`。
 
+## 不会弹窗
+
+计划任务的动作是 `wscript.exe //nologo //B hidden.vbs`，VBS 里用 `WScript.Shell.Run "cmd /c ""<run.cmd>""", 0, True` 以窗口样式 0（隐藏）拉起包装脚本，因此构建期间桌面上不会出现黑色控制台窗口。系统没有 VBScript（被移除的可选功能）时，脚本自动退回 `conhost.exe --headless cmd /c "<run.cmd>"`，同样没有可见窗口。
+
+不要改回 `schtasks /tr "cmd /c ..."` 的写法：Windows 11 默认终端是 Windows Terminal，那样每跑一次构建就会弹出一个空白终端窗口盖在用户界面上（2026-12-07 实测：`cmd /c` 方式检测到 2 个终端类窗口，隐藏启动 0 个）。
+
 ## 环境变量
 
 计划任务不会继承当前会话，脚本只显式透传这几个构建相关变量（有设置才传）：`MEND_DATA_DIR`、`CARGO_TARGET_DIR`、`CARGO_HOME`、`RUSTC_WRAPPER`、`MEND_USE_SCCACHE`。

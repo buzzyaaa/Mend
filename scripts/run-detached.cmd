@@ -46,8 +46,15 @@ for %%V in (MEND_DATA_DIR CARGO_TARGET_DIR CARGO_HOME RUSTC_WRAPPER MEND_USE_SCC
 >> "%WRAP%" echo %*^>"%OUTF%" 2^>^&1
 >> "%WRAP%" echo echo %%ERRORLEVEL%%^> "%CODEF%"
 
+rem ---- hidden launcher: wscript starts the wrapper with window style 0, so no
+rem      console/terminal window appears; conhost --headless is the fallback ----
+set "LAUNCH=%RUNDIR%\hidden.vbs"
+> "%LAUNCH%" echo CreateObject("WScript.Shell").Run "cmd /c ""%WRAP%""", 0, True
+set "LAUNCHER=wscript.exe //nologo //B \"%LAUNCH%\""
+if not exist "%SystemRoot%\System32\wscript.exe" set "LAUNCHER=conhost.exe --headless cmd /c \"%WRAP%\""
+
 rem ---- create and start the one-shot task ----
-schtasks /create /tn "%TASK%" /tr "cmd /c \"%WRAP%\"" /sc once /st 23:59 /f >nul 2>&1
+schtasks /create /tn "%TASK%" /tr "%LAUNCHER%" /sc once /st 23:59 /f >nul 2>&1
 if errorlevel 1 (
   echo [run-detached] failed to create scheduled task; check Task Scheduler permissions 1>&2
   exit /b 3

@@ -50,6 +50,7 @@
 
     - 前两行解决 PowerShell 5.1 按 GBK 解码外部命令 stdout 导致的 `鉁?` 乱码；脚本本身是 UTF-8 + 纯 ASCII + CRLF，中文说明见 `scripts/run-detached.md`。
     - 脚本会透传 `MEND_DATA_DIR` / `CARGO_TARGET_DIR` / `CARGO_HOME` / `RUSTC_WRAPPER` / `MEND_USE_SCCACHE`；其余环境变量来自注册表。
+    - 脚本用 `wscript` 隐藏启动（没有 VBScript 时退回 `conhost --headless`），构建时不弹控制台窗口；不要改回裸 `schtasks /tr "cmd /c ..."`，那会每跑一次构建弹一个空白终端窗口。
     - 若报 `schtasks.exe` 被程序黑名单拦截，无法从会话内绕过，须请用户在 Security Center → Command Security → Program Blacklist 放行后重试。
     - 不删 `target/` 产物的纯检查（`nsh check .` / `npm run typecheck` / `prettier`）可直接跑。详见 `docs/09-env-setup.md` §2.6。
 11. **UI 图标只从 Iconify 集合按需抽取，大包不进发布包**：按钮/菜单/工具栏等界面图标的唯一来源是 `lib/ui-icons.tsx` 的 `UI_ICON_SOURCES`（语义名 → `{ pack, name }`，每条注释写明使用位置），集合只能是 `icon-packs/lucide.json` 与 `icon-packs/lucide-extended.json`（对应 https://icones.js.org/collection/lucide 与 .../lucide-extended）。**换图标只改这个常量**，然后跑 `node scripts/gen-ui-icons.mjs`（从大包抽取用到的图标到 `assets/common.icon.json`）；两个大包只提交到 git，**任何代码都不要 import 它们**，只有 `common.icon.json` 会被打进 bundle。图标统一用带 `currentColor` 的单份 SVG + `<Image tintColor>` 运行时着色，**不要为每种主题色预生成多份 SVG 副本**（旧的 `assets/icons-tinted/`、`components/tinted-icons.ts`、`scripts/gen-tinted-icons.mjs` 已清理）。用户自定义的分组图标（soft3d / emoji）和网站图标不在此规则内。详见 `docs/09-env-setup.md`「UI 图标来源与按需打包」。
