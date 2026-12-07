@@ -280,7 +280,10 @@ export function Sidebar(props: { onNavigate?: () => void; compact?: boolean }) {
           </Each>
         </View>
 
-        <View class="flex-row items-center justify-between px-1 pb-1 pt-4">
+        {/* 系统分类与「我的分组」之间用主色分割线，夜间随 primary token 自动适配。 */}
+        <View class="mx-1 mt-3 h-px bg-primary/40" />
+
+        <View class="flex-row items-center justify-between px-1 pb-1 pt-3">
           <Text class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             {t('nav.myGroups')}
           </Text>
@@ -312,12 +315,12 @@ export function Sidebar(props: { onNavigate?: () => void; compact?: boolean }) {
         </Each>
       </Scroll>
 
-      {/* 固定底部：新建分组始终可见，不随分组列表滚走。 */}
-      <View class="shrink-0 px-3 pb-3 pt-2">
+      {/* 固定底部：新建分组始终可见，不随分组列表滚走。胶囊形、宽度由文字撑开。 */}
+      <View class="shrink-0 items-center px-3 pb-3 pt-2">
         <SoftButton
           label={t('nav.newGroup')}
           icon="plus"
-          class="w-full"
+          style={{ borderRadius: 999 }}
           onPress={() => categoryEditor.set({ id: null })}
         />
       </View>

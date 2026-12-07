@@ -1,4 +1,14 @@
-import { List, platform, signal, Text, View, windowSize, type ListRef } from 'nsh'
+import {
+  computed,
+  List,
+  platform,
+  Scroll,
+  signal,
+  Text,
+  View,
+  windowSize,
+  type ScrollRef,
+} from 'nsh'
 import { Scrollbar } from 'nsh/base'
 import { t } from 'nsh/i18n'
 
@@ -30,6 +40,14 @@ function cardColumns(): number {
   if (width < 900) return 2
   if (width < 1400) return 3
   return 4
+}
+
+/** 轮询分列：第 i 条进第 i % n 列，保持「最近更新」从左到右的阅读顺序。
+ *  每列独立堆叠，有备注的卡片只撑高自己那一列，不再有整行等高留下的参差空白。 */
+function splitColumns(entries: EntrySummary[], columns: number): EntrySummary[][] {
+  const result: EntrySummary[][] = Array.from({ length: columns }, () => [])
+  entries.forEach((entry, index) => result[index % columns].push(entry))
+  return result
 }
 
 function EntryCard(props: { entry: () => EntrySummary }) {
@@ -74,29 +92,42 @@ function EntryCard(props: { entry: () => EntrySummary }) {
   )
 }
 
-/** 卡片视图仍是虚拟化的 List，只挂载视野里的卡片；滚动条用 nsh Scrollbar。 */
+/** 卡片视图 = 瀑布流：外层一个 Scroll 统一滚动和滚动条，每列一个 viewport="parent" 的
+ *  List 独立堆叠（只对父 Scroll 视口虚拟化，保留按需挂载）。不能再用 List 的 numColumns，
+ *  它按「整行等高」布局，会把有备注的卡片那一行全部撑高，造成上下间距参差。 */
 export function EntryCardList(props: { empty: NshNode }) {
-  const listRef = signal<ListRef | null>(null)
+  const scrollRef = signal<ScrollRef | null>(null)
+  const columns = computed(() => splitColumns(displayedEntries(), cardColumns()))
 
   return (
     <View class="relative mx-4 mb-1 min-h-0 flex-1 overflow-hidden">
-      <List
-        ref={(ref) => listRef.set(ref)}
-        each={displayedEntries()}
-        keyExtractor={(item) => item.id}
-        numColumns={cardColumns()}
-        estimatedItemSize={180}
-        loadMoreThreshold={1}
-        onLoadMore={() => loadMoreEntries()}
-        scrollbar={false}
-        class="h-full w-full"
-        contentClass="gap-3 pb-3 pr-3"
-        empty={props.empty}
-      >
-        {(item) => <EntryCard entry={item} />}
-      </List>
+      <If when={displayedEntries().length > 0} else={props.empty}>
+        <Scroll
+          ref={(ref) => scrollRef.set(ref)}
+          scrollbar={false}
+          class="h-full w-full"
+          contentClass="flex-row gap-3 pb-3 pr-3"
+        >
+          <Each of={columns()} key="index">
+            {(column) => (
+              <List
+                each={column()}
+                keyExtractor={(item) => item.id}
+                viewport="parent"
+                estimatedItemSize={180}
+                loadMoreThreshold={1}
+                onLoadMore={() => loadMoreEntries()}
+                class="min-w-0 flex-1"
+                contentClass="gap-3"
+              >
+                {(item) => <EntryCard entry={item} />}
+              </List>
+            )}
+          </Each>
+        </Scroll>
+      </If>
       <Scrollbar
-        scroll={listRef() ?? undefined}
+        scroll={scrollRef() ?? undefined}
         mode="hover"
         motion={{ idle: 1200, enter: 120, exit: 240 }}
         accessibilityLabel={t('entry.listTitle')}

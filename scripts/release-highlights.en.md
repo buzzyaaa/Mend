@@ -1,6 +1,7 @@
-- **Fresh glass styling**: card views now use a translucent light-blue surface with matching field and note insets; the checkboxes and selection controls follow the same theme. Dark mode switches automatically. Note cells no longer change color on hover.
-- **Reworked toolbar**: the search box is fully rounded with even icon spacing, and the new-entry action sits beside it as a translucent blue circular button with a hover tooltip. The sidebar's All / Starred / Archive / Trash rows show a pointer cursor on hover.
-- **Smoother scrolling**: the sidebar and the Presets page now scroll only their list area, keeping headers and action buttons in place. The Presets list card lines up with the left navigation rail.
-- **Unified icon set**: all interface icons now come from Lucide / Lucide Extended, bundled on demand as a small icon bag; the baked per-theme SVG copies are gone. Your custom group icons and site icons are unchanged.
-- **Paste import removed**: the current implementation was not useful, so it has been removed; a different approach may come later.
-- **OTA available**: no native-layer changes this release — an OTA code package is published alongside the full installers.
+- **Masonry card view**: columns now stack independently and entries are distributed left to right. Cards with notes no longer stretch an entire row, so vertical gaps stay even; virtualization and the scrollbar still work.
+- **Consistent 24px entry icons**: site icons keep their original shape, with no circular crop and no colored background. Entries without one get a 24px category-colored circle with a 22px category icon inside.
+- **Tiny favicons fixed**: some sites (Alipay, for example) serve a huge canvas with a small logo in the middle. Cached icons are now trimmed to their visible content and re-centered; existing caches fix themselves on the next launch, with no clearing or refetching needed.
+- **Blue dividers**: a soft primary-color divider separates the system buckets from your own groups and sits above the list footer. Dark mode adapts automatically.
+- **Compact "New group" button**: pill-shaped and sized to its label instead of stretching across the whole panel.
+- **Quieter builds**: the detached build/test helper no longer flashes a console window.
+- **Full installers only**: this release changes the native layer, so no OTA code package is published.

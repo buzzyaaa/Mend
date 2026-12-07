@@ -15,6 +15,12 @@ const MAX_HTML_BYTES: u64 = 512 * 1024;
 const MAX_ICON_BYTES: u64 = 96 * 1024;
 /// ICO 转 PNG 时的最长边：列表里只显示 20pt，再大只是浪费内存。
 const MAX_ICON_SIDE: u32 = 96;
+/// 去掉透明留白后重铺的方形画布与内容边长。列表里只显示 24pt，
+/// 64px 足够清晰，也便于缓存进库。
+const TRIM_OUTPUT_SIDE: u32 = 64;
+const TRIM_CONTENT_SIDE: u32 = 52;
+/// 找内容边界前先缩到这个边长，避免大图逐像素扫描过久。
+const TRIM_SOURCE_SIDE: u32 = 512;
 const TIMEOUT: Duration = Duration::from_secs(6);
 const USER_AGENT: &str = concat!("Mend/", env!("CARGO_PKG_VERSION"));
 
@@ -297,6 +303,79 @@ fn ico_to_png(bytes: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// 去掉 favicon 四周大面积透明留白，把图案重新铺到统一方形画布上。
+///
+/// 支付宝这类站点给的是「2600×1950 的画布，中间只有一小块图案」，直接
+/// contain 到 24pt 后图案只有几个像素。这里按 alpha 找出真正的内容边界，
+/// 裁掉空白、补 10% 边距、居中缩放到 64×64 的透明画布。图案本来就占满
+/// 画布（或不是 PNG）时返回 `None`，调用方原样使用，避免无谓重编码。
+pub fn trim_padding(mime: &str, bytes: &[u8]) -> Option<(String, Vec<u8>)> {
+    if mime != "image/png" || bytes.is_empty() {
+        return None;
+    }
+    use image::imageops::FilterType;
+    use std::io::Cursor;
+
+    let source = image::load_from_memory(bytes).ok()?.to_rgba8();
+    let source = image::imageops::thumbnail(&source, TRIM_SOURCE_SIDE, TRIM_SOURCE_SIDE);
+    let (width, height) = (source.width(), source.height());
+    if width < 4 || height < 4 {
+        return None;
+    }
+
+    let mut min_x = width;
+    let mut min_y = height;
+    let mut max_x = 0u32;
+    let mut max_y = 0u32;
+    for (y, row) in source.enumerate_rows() {
+        for (x, _, pixel) in row {
+            if pixel[3] > 16 {
+                min_x = min_x.min(x);
+                min_y = min_y.min(y);
+                max_x = max_x.max(x);
+                max_y = max_y.max(y);
+            }
+        }
+    }
+    if min_x > max_x || min_y > max_y {
+        return None;
+    }
+    let content_w = max_x - min_x + 1;
+    let content_h = max_y - min_y + 1;
+    // 内容已占画布一半以上：原样保留，别把本来就正常的图标又缩一次。
+    if content_w * 2 > width || content_h * 2 > height {
+        return None;
+    }
+
+    let pad_x = ((content_w as f32) * 0.1).ceil() as u32;
+    let pad_y = ((content_h as f32) * 0.1).ceil() as u32;
+    let x0 = min_x.saturating_sub(pad_x);
+    let y0 = min_y.saturating_sub(pad_y);
+    let x1 = (max_x + 1 + pad_x).min(width);
+    let y1 = (max_y + 1 + pad_y).min(height);
+    let crop_w = x1 - x0;
+    let crop_h = y1 - y0;
+    let cropped = image::imageops::crop_imm(&source, x0, y0, crop_w, crop_h).to_image();
+
+    let scale = TRIM_CONTENT_SIDE as f32 / crop_w.max(crop_h) as f32;
+    let target_w = ((crop_w as f32 * scale).round() as u32).max(1);
+    let target_h = ((crop_h as f32 * scale).round() as u32).max(1);
+    let resized = image::imageops::resize(&cropped, target_w, target_h, FilterType::Lanczos3);
+
+    let mut canvas = image::RgbaImage::new(TRIM_OUTPUT_SIDE, TRIM_OUTPUT_SIDE);
+    image::imageops::overlay(
+        &mut canvas,
+        &resized,
+        ((TRIM_OUTPUT_SIDE - target_w) / 2) as i64,
+        ((TRIM_OUTPUT_SIDE - target_h) / 2) as i64,
+    );
+    let mut out = Vec::new();
+    image::DynamicImage::ImageRgba8(canvas)
+        .write_to(&mut Cursor::new(&mut out), image::ImageFormat::Png)
+        .ok()?;
+    Some(("image/png".into(), out))
+}
+
 /// 从首页 HTML 里挑出图标候选，按「更像一张真图标」的程度排序。
 fn icon_links(html: &str, site: &Site) -> Vec<(u32, String)> {
     let lower = html.to_ascii_lowercase();
@@ -530,6 +609,48 @@ mod tests {
                 icon.as_ref().map(|(mime, bytes)| (mime.clone(), bytes.len()))
             );
         }
+    }
+
+    #[test]
+    fn trims_transparent_padding_around_tiny_icon() {
+        use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
+
+        let mut padded = RgbaImage::new(96, 96);
+        for y in 40..48 {
+            for x in 40..48 {
+                padded.put_pixel(x, y, Rgba([0, 120, 255, 255]));
+            }
+        }
+        let mut png = Vec::new();
+        DynamicImage::ImageRgba8(padded)
+            .write_to(&mut std::io::Cursor::new(&mut png), ImageFormat::Png)
+            .unwrap();
+
+        let (mime, out) = trim_padding("image/png", &png).expect("tiny icon should be trimmed");
+        assert_eq!(mime, "image/png");
+        let out = image::load_from_memory(&out).unwrap().to_rgba8();
+        assert_eq!((out.width(), out.height()), (64, 64));
+        let mut min_x = 64u32;
+        let mut max_x = 0u32;
+        for (y, row) in out.enumerate_rows() {
+            for (x, _, pixel) in row {
+                if pixel[3] > 16 {
+                    min_x = min_x.min(x);
+                    max_x = max_x.max(x);
+                    let _ = y;
+                }
+            }
+        }
+        assert!(max_x - min_x + 1 >= 40, "content should be enlarged");
+
+        // 已经铺满画布的图标与别的格式都不动。
+        let tight = RgbaImage::from_fn(64, 64, |_, _| Rgba([0, 120, 255, 255]));
+        let mut tight_png = Vec::new();
+        DynamicImage::ImageRgba8(tight)
+            .write_to(&mut std::io::Cursor::new(&mut tight_png), ImageFormat::Png)
+            .unwrap();
+        assert!(trim_padding("image/png", &tight_png).is_none());
+        assert!(trim_padding("image/svg+xml", b"<svg/>").is_none());
     }
 
     #[test]

@@ -187,7 +187,7 @@ export function EntryList(props: { glass?: boolean } = {}) {
           固定最小高度预留按钮（h-6 = 24px + pt-2 = 8px + border 1px），
           选中与否整行高度不变，不会把上面的表格顶得跳动。 */}
       <View
-        class="mx-4 mb-2 flex-row items-center justify-center gap-3 border-t border-border pt-2"
+        class="mx-4 mb-2 flex-row items-center justify-center gap-3 border-t border-primary/40 pt-2"
         style={{ minHeight: 34 }}
       >
         <Text class="text-[11px] font-medium text-foreground">{t('entry.listTitle')}</Text>

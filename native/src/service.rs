@@ -2155,7 +2155,13 @@ fn site_icon_sync(url: String) -> Result<String, String> {
     let Some(row) = db::get_site_icon(conn, &site.key).map_err(domain)? else {
         return Ok(String::new());
     };
-    Ok(format!("data:{};base64,{}", row.mime, B64.encode(row.bytes)))
+    // 老缓存里可能有「大画布 + 中间一小块图案」的 favicon（如支付宝），
+    // 读取时顺手裁掉透明留白；TS 侧按 URL 缓存结果，不会每帧重做。
+    let (mime, bytes) = match icons::trim_padding(&row.mime, &row.bytes) {
+        Some(icon) => icon,
+        None => (row.mime, row.bytes),
+    };
+    Ok(format!("data:{mime};base64,{}", B64.encode(bytes)))
 }
 
 /// 抓取并缓存最多 `limit` 个待抓站点。网络与解码都在 nsh 的阻塞线程池里跑，
