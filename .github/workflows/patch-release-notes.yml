@@ -169,7 +169,9 @@ jobs:
             exit 1
           fi
           # 保留 CNB Release 现有中文说明；取不到时才退回默认简述（sync 脚本会 PATCH body）。
-          curl -fsSL -H "Authorization: Bearer $CNB_TOKEN" \
+          curl -fsSL \
+            -H "Authorization: Bearer $CNB_TOKEN" \
+            -H "Accept: application/json" \
             "https://api.cnb.cool/smybxg/Mend/-/releases/tags/$TAG" \
             -o dist/cnb-release.json
           node -e '
