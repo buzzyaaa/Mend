@@ -169,15 +169,26 @@ jobs:
             exit 1
           fi
           # 保留 CNB Release 现有中文说明；取不到时才退回默认简述（sync 脚本会 PATCH body）。
-          curl -fsSL \
-            -H "Authorization: Bearer $CNB_TOKEN" \
-            -H "Accept: application/json" \
-            "https://api.cnb.cool/smybxg/Mend/-/releases/tags/$TAG" \
-            -o dist/cnb-release.json
+          # 用与 sync-cnb-release.mjs 相同的 fetch 头，避免 curl 的 UA/协商头被 API 判 406。
           node -e '
             const fs = require("fs");
-            const r = JSON.parse(fs.readFileSync("dist/cnb-release.json", "utf8"));
-            fs.writeFileSync("dist/cnb-body.md", r.body || r.description || `Mend ${process.env.TAG} — 原生外壳构建。`);
+            const url = "https://api.cnb.cool/smybxg/Mend/-/releases/tags/" + process.env.TAG;
+            fetch(url, {
+              headers: {
+                Authorization: "Bearer " + process.env.CNB_TOKEN,
+                Accept: "application/json",
+              },
+            })
+              .then(async (res) => {
+                const text = await res.text();
+                if (!res.ok) throw new Error("GET " + url + " -> " + res.status + ": " + text.slice(0, 500));
+                const r = JSON.parse(text);
+                fs.writeFileSync("dist/cnb-body.md", r.body || r.description || `Mend ${process.env.TAG} — 原生外壳构建。`);
+              })
+              .catch((error) => {
+                console.error(error);
+                process.exit(1);
+              });
           '
           RELEASE_BODY_FILE=dist/cnb-body.md node scripts/sync-cnb-release.mjs smybxg/Mend "$TAG" \
             dist-patch/cnb/latest.json dist-patch/cnb/latest.json.sig \
