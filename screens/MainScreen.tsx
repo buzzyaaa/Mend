@@ -5,6 +5,7 @@ import { t } from 'nsh/i18n'
 import { AppHeader } from '../components/AppHeader'
 import { CategoryEditor } from '../components/CategoryEditor'
 import { EntryEditor } from '../components/EntryEditor'
+import { IconPackProgressHost } from '../components/IconPackProgressHost'
 import { EntryList } from '../components/EntryList'
 import { NavRail } from '../components/NavRail'
 import { NotesDialog } from '../components/NotesDialog'
@@ -137,6 +138,7 @@ export function MainScreen() {
       <UpdateDialog />
       <NotesDialog />
       <UpdateProgressHost />
+      <IconPackProgressHost />
 
       <Dialog
         open={categoriesSheetOpen()}

@@ -88,6 +88,8 @@ export function ColorPickerControl(props: {
         thumbClass="h-3.5 w-3.5 rounded-full border-2 border-white"
         fillThumb
       />
+      {/* 每个滑块上方各写一行说明，避免只靠无障碍标签区分色相与透明度。 */}
+      <Text class="text-[11px] text-muted-foreground">{t('category.colorLabel')}</Text>
       <View class="flex-row items-center gap-2">
         <ColorSlider
           colorSpace="hsl"
@@ -104,6 +106,7 @@ export function ColorPickerControl(props: {
           class={`h-7 w-24 rounded-md px-2 text-right text-[11px] ${SOFT_FIELD_CLASS}`}
         />
       </View>
+      <Text class="text-[11px] text-muted-foreground">{t('category.opacityLabel')}</Text>
       {/* 透明度：轨道透出棋盘格，拖到 0 时分组底色完全透明。 */}
       <View class="flex-row items-center gap-2">
         <ColorSlider

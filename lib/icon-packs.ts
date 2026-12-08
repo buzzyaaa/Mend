@@ -5,7 +5,7 @@
  *   2. 在 ICON_PACKS 里加一条描述符 + 两个下载地址；
  *   3. 打包流程把 icon-packs/<id>.json(.br) 上传到 GitHub / CNB Release。
  */
-import { signal } from 'nsh'
+import { computed, signal } from 'nsh'
 import { exists, mkdir, readFile, rename, stat, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { brotliDecompressSync } from 'zlib'
@@ -57,6 +57,8 @@ export interface IconPackStatus {
   count: number
   size: number
   busy: boolean
+  /** 下载进度 0–100；-1 表示总量未知（服务器没给 Content-Length），走不确定进度条。 */
+  progress: number
   error: string
 }
 
@@ -65,6 +67,7 @@ const emptyStatus = (): IconPackStatus => ({
   count: 0,
   size: 0,
   busy: false,
+  progress: -1,
   error: '',
 })
 
@@ -82,6 +85,21 @@ function patchStatus(id: IconPackId, patch: Partial<IconPackStatus>): void {
   const all = statuses()
   statuses.set({ ...all, [id]: { ...(all[id] ?? emptyStatus()), ...patch } })
 }
+
+/** 顶部全局进度条用：聚合当前所有正在下载的图标包；无下载时返回 null。
+ *  progress 取各包平均值；任一包总量未知（-1）时整体也报 -1，走不确定进度条。 */
+export const iconPackDownloadProgress = computed(() => {
+  const busy = ICON_PACKS.filter((pack) => statuses()[pack.id]?.busy)
+  if (busy.length === 0) return null
+  const values = busy.map((pack) => statuses()[pack.id].progress)
+  return {
+    count: busy.length,
+    labelKeys: busy.map((pack) => pack.labelKey),
+    progress: values.some((value) => value < 0)
+      ? -1
+      : Math.round(values.reduce((sum, value) => sum + value, 0) / values.length),
+  }
+})
 
 function dataDir(): string {
   // 原生 status() 给的是实际数据目录：便携模式下是应用旁的 data/，而宿主的
@@ -152,7 +170,56 @@ export async function refreshIconPackStatuses(): Promise<void> {
   }
 }
 
-/** 从指定源下载完整包到数据目录。失败保留原有包（先写临时文件再 rename）。 */
+/** 逐字节对比两份包内容，用于判断远端包是否有更新。 */
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false
+  }
+  return true
+}
+
+/** 流式读取响应体并回报进度。服务器没给 Content-Length 时回报 -1。 */
+async function readWithProgress(
+  response: Response,
+  onProgress: (percent: number) => void,
+): Promise<Uint8Array> {
+  const total = Number(response.headers.get('content-length')) || 0
+  if (!response.body || total <= 0) {
+    onProgress(-1)
+    return new Uint8Array(await response.arrayBuffer())
+  }
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let received = 0
+  let last = -1
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    received += value.length
+    // 只在整数百分比变化时写 signal，避免每个 chunk 都触发重渲染。
+    const percent = Math.min(100, Math.round((received / total) * 100))
+    if (percent !== last) {
+      last = percent
+      onProgress(percent)
+    }
+  }
+  const bytes = new Uint8Array(received)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.length
+  }
+  return bytes
+}
+
+/** 从指定源下载完整包到数据目录。
+ *
+ *  每次点击都真正联网下载：此前「文件存在就短路」会让发布在 Release 里的
+ *  新包永远拿不到（用户不会想到先去文件夹删旧文件）。现在下载后按内容对比，
+ *  相同则保留原文件、提示已是最新；不同则覆盖写入，实现无感更新。
+ *  失败保留原有包（先写临时文件再 rename）。 */
 export async function downloadIconPack(id: IconPackId, source: IconPackSource): Promise<void> {
   const pack = ICON_PACKS.find((item) => item.id === id)
   if (!pack) return
@@ -160,35 +227,56 @@ export async function downloadIconPack(id: IconPackId, source: IconPackSource): 
     toast(t('iconPack.offline'), 'info')
     return
   }
-  // 已经装过就不再联网、不再覆盖文件：两个下载按钮指向同一份包，重复点击
-  // 只是浪费流量。直接以磁盘文件为准（状态可能还没刷新）。需要更新时可在
-  // 「打开图标文件夹」里删掉旧包再下载。
-  if (await exists(localPath(pack))) {
-    toast(t('iconPack.alreadyInstalled'), 'info')
-    return
-  }
-  patchStatus(id, { busy: true, error: '' })
+  patchStatus(id, { busy: true, error: '', progress: 0 })
   try {
     const response = await fetch(pack.urls[source])
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const bytes = new Uint8Array(await response.arrayBuffer())
+    const bytes = await readWithProgress(response, (progress) => patchStatus(id, { progress }))
     const bag = parseBag(bytes) // 先验包，避免把坏文件写进数据目录
     const dir = join(dataDir(), 'icon-packs')
-    await mkdir(dir, { recursive: true })
     const target = join(dir, pack.file)
+
+    // 内容一致就不动磁盘：既省一次写入，也让「已是最新」有确定依据。
+    let current: Uint8Array | null = null
+    try {
+      current = await readFile(target)
+    } catch {
+      // 没下载过，下面会新建。
+    }
+    if (current && sameBytes(current, bytes)) {
+      patchStatus(id, {
+        installed: true,
+        count: bag.length,
+        size: bytes.length,
+        progress: 100,
+      })
+      toast(t('iconPack.upToDate', { name: t(pack.labelKey) }), 'info')
+      return
+    }
+
+    await mkdir(dir, { recursive: true })
     const temp = `${target}.tmp`
     await writeFile(temp, bytes)
     // Windows 上 rename 到已存在文件不一定覆盖；先删旧包再原子改名。
     if (await exists(target)) await unlink(target)
     await rename(temp, target)
-    patchStatus(id, { installed: true, count: bag.length, size: bytes.length })
+    patchStatus(id, {
+      installed: true,
+      count: bag.length,
+      size: bytes.length,
+      progress: 100,
+    })
     refreshers.get(id)?.()
-    toast(t('iconPack.downloaded', { name: t(pack.labelKey), n: bag.length }))
+    toast(
+      current
+        ? t('iconPack.updated', { name: t(pack.labelKey), n: bag.length })
+        : t('iconPack.downloaded', { name: t(pack.labelKey), n: bag.length }),
+    )
   } catch (err) {
     const message = errorText(err)
     patchStatus(id, { error: message })
     showError(err)
   } finally {
-    patchStatus(id, { busy: false })
+    patchStatus(id, { busy: false, progress: -1 })
   }
 }

@@ -1159,7 +1159,9 @@ export function SettingsPage() {
                       <View class={phone() ? 'gap-2' : 'flex-row gap-2'}>
                         {ICON_PACK_SOURCES.map((source) => (
                           <SoftButton
-                            label={t(pack.downloadKeys[source])}
+                            label={
+                              state.busy ? t('iconPack.downloading') : t(pack.downloadKeys[source])
+                            }
                             icon="download"
                             class={phone() ? 'w-full' : 'flex-1'}
                             testID={`settings-icon-pack-${pack.id}-${source}`}
@@ -1168,6 +1170,7 @@ export function SettingsPage() {
                           />
                         ))}
                       </View>
+                      {/* 下载进度改由窗口顶部悬浮条统一显示（IconPackProgressHost）。 */}
                       <If when={state.error}>
                         <Text class="text-xs text-destructive">{state.error}</Text>
                       </If>

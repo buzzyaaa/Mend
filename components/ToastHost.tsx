@@ -44,6 +44,7 @@ export function ToastHost() {
                 <Icon
                   name={error ? 'alert-triangle' : current.kind === 'info' ? 'info' : 'check'}
                   size={14}
+                  class="shrink-0"
                   color={
                     error
                       ? '#ffffff'
@@ -52,13 +53,15 @@ export function ToastHost() {
                         : token('primary-foreground')
                   }
                 />
+                {/* flex-1 + min-w-0：长文案在 max-w 内换行，而不是把背景撑破（issue #1）。 */}
                 <Text
                   class={
-                    error
+                    'min-w-0 flex-1 ' +
+                    (error
                       ? 'text-xs text-white'
                       : current.kind === 'info'
                         ? 'text-xs text-foreground'
-                        : 'text-xs text-primary-foreground'
+                        : 'text-xs text-primary-foreground')
                   }
                 >
                   {current.message}

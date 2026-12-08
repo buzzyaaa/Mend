@@ -347,6 +347,18 @@ test('category editor searches and pages soft3d icons', async () => {
     expect(app.texts()).toContain('Page 1 / 1 · 30 icons')
     expect(app.shows('id:category-icon-credit-card')).toBe(true)
 
+    // 回归：标题/预览固定在滚动区之外，顶部留白不依赖 Scroll 内容容器的首帧布局。
+    // 真实窗口首次打开曾因该 padding 丢失，整块内容上移约 20px、顶部圆角被切。
+    const body = app.layout('id:category-editor-body')
+    const banner = app.layout('id:category-banner')
+    const scroll = app.layout('id:category-editor-scroll')
+    expect(body).not.toBeNull()
+    expect(banner).not.toBeNull()
+    expect(scroll).not.toBeNull()
+    expect(banner!.y).toBeLessThan(scroll!.y)
+    expect(banner!.y - body!.y).toBeGreaterThanOrEqual(40)
+    expect(scroll!.height).toBeGreaterThan(100)
+
     await app.type('label:Search icons', 'vault')
     expect(app.texts()).toContain('Page 1 / 1 · 1 icons')
     await app.waitFor('id:category-icon-vault')
