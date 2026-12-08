@@ -790,17 +790,6 @@ export function SettingsPage() {
                   />
                 </Field>
                 <SwitchField
-                  checked={preferences().siteIcons}
-                  onChange={(checked) => {
-                    setSiteIcons(checked)
-                    if (checked) startSiteIconFetch()
-                    else stopSiteIconFetch()
-                  }}
-                  label={t('settings.siteIcons')}
-                  hint={t('settings.siteIconsHint')}
-                  leading
-                />
-                <SwitchField
                   checked={preferences().closeMinimizeToTray}
                   onChange={(checked) => setCloseMinimizeToTray(checked)}
                   label={t('settings.closeMinimizeToTray')}
@@ -1108,27 +1097,47 @@ export function SettingsPage() {
             </SettingsCard>
           </View>
 
-          {/* 图标资源：内置 30 枚常用图标，完整包由用户按源下载到数据目录。 */}
+          {/* 图标：内置 30 枚常用图标，完整包由用户按源下载到数据目录。 */}
           <View ref={anchorRef('icons')} onLayout={(e) => onAnchorLayout('icons', e)} class="gap-4">
             <SettingsCard>
               <CardHeader icon="grid" title={t('iconPack.title')} hint={t('iconPack.hint')} />
 
+              {/* 网站图标总开关：控制是否联网取真实 favicon，归入图标块。 */}
+              <SwitchField
+                checked={preferences().siteIcons}
+                onChange={(checked) => {
+                  setSiteIcons(checked)
+                  if (checked) startSiteIconFetch()
+                  else stopSiteIconFetch()
+                }}
+                label={t('settings.siteIcons')}
+                hint={t('settings.siteIconsHint')}
+                leading
+              />
+
               {/* 图标缓存：跟图标资源放在一起，提示文案走卡片全宽不换行。 */}
               <View class="gap-1">
                 <Field label={t('settings.iconsCache')} icon="database" class={controlClass()}>
-                  <SoftButton
-                    label={t('settings.clearIcons')}
-                    icon="trash"
-                    class="self-start"
-                    onPress={async () => {
-                      try {
-                        const removed = await clearSiteIcons()
-                        toast(t('settings.iconsCleared', { n: removed }))
-                      } catch (error) {
-                        showError(error)
-                      }
-                    }}
-                  />
+                  <View class="flex-row flex-wrap items-center gap-2">
+                    <SoftButton
+                      label={t('settings.clearIcons')}
+                      icon="trash"
+                      onPress={async () => {
+                        try {
+                          const removed = await clearSiteIcons()
+                          toast(t('settings.iconsCleared', { n: removed }))
+                        } catch (error) {
+                          showError(error)
+                        }
+                      }}
+                    />
+                    <SoftButton
+                      label={t('iconPack.openFolder')}
+                      icon="folder"
+                      testID="settings-icon-pack-open-folder"
+                      onPress={() => void revealIconPacks()}
+                    />
+                  </View>
                 </Field>
                 <Text class="text-[11px] text-muted-foreground" style={{ numberOfLines: 1 }}>
                   {t('settings.clearIconsHint')}
@@ -1178,13 +1187,6 @@ export function SettingsPage() {
                   )
                 })}
               </View>
-              <SoftButton
-                label={t('iconPack.openFolder')}
-                icon="folder"
-                class="self-start"
-                testID="settings-icon-pack-open-folder"
-                onPress={() => void revealIconPacks()}
-              />
             </SettingsCard>
           </View>
 

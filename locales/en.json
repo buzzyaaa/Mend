@@ -346,7 +346,7 @@
     "clientKind": "Desktop app"
   },
   "iconPack": {
-    "title": "Icon packs",
+    "title": "Icons",
     "hint": "30 common icons per set are bundled. Download a full pack to use every icon; the file is stored in the app data folder and picked up automatically.",
     "downloadMore": "Download more icons",
     "category": "Category icons",
